@@ -1,74 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
-import { CONTOUR_DEFAULTS, contourGLSL } from './gl/background'
+import { useEffect, useState } from 'react'
+import { ContourCanvas } from './ContourCanvas'
+import { CONTOUR_DEFAULTS } from './gl/background'
 import { links } from './data'
 import { Link, usePath } from './router'
 import { font } from './theme'
 
 const NAVY = '#07122b'
+const MENU_TOPO = { ...CONTOUR_DEFAULTS, opacity: 0.55, lineWidth: 1, lineColor: [159, 208, 255] as [number, number, number], levelColors: [[38, 84, 190], [159, 208, 255], [70, 130, 230]] as [number, number, number][] }
 const LIGHT = '#9fd0ff'
-
-// contour backdrop in two blues (own tiny GL context; only alive while the menu is open)
-function Topo() {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const c = ref.current!
-    const gl = c.getContext('webgl2')
-    if (!gl) return
-    const vs = '#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'
-    const fs = `#version 300 es
-precision highp float;uniform vec2 r;uniform float uTime;uniform float uDpr;out vec4 o;
-const vec3 PAPER=vec3(.027,.071,.169);
-float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-${contourGLSL({ ...CONTOUR_DEFAULTS, opacity: 0.55, lineWidth: 1, lineColor: [159, 208, 255], levelColors: [[38, 84, 190], [159, 208, 255], [70, 130, 230]] })}
-void main(){o=vec4(topo(gl_FragCoord.xy/r,r.x/r.y),1.);}`
-    const sh = (t: number, s: string) => {
-      const o = gl.createShader(t)!
-      gl.shaderSource(o, s)
-      gl.compileShader(o)
-      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o), s)
-      return o
-    }
-    const pr = gl.createProgram()!
-    gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs))
-    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs))
-    gl.linkProgram(pr)
-    gl.useProgram(pr)
-    const b = gl.createBuffer()
-    gl.bindBuffer(gl.ARRAY_BUFFER, b)
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
-    const loc = gl.getAttribLocation(pr, 'p')
-    gl.enableVertexAttribArray(loc)
-    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0)
-    const ur = gl.getUniformLocation(pr, 'r')
-    const ut = gl.getUniformLocation(pr, 'uTime')
-    const ud = gl.getUniformLocation(pr, 'uDpr')
-    const fit = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
-      c.width = Math.floor(c.clientWidth * dpr)
-      c.height = Math.floor(c.clientHeight * dpr)
-      gl.viewport(0, 0, c.width, c.height)
-    }
-    fit()
-    window.addEventListener('resize', fit)
-    let raf = 0
-    const t0 = performance.now()
-    const tick = () => {
-      gl.uniform2f(ur, c.width, c.height)
-      gl.uniform1f(ut, (performance.now() - t0) / 1000 + 12)
-      gl.uniform1f(ud, c.width / Math.max(1, c.clientWidth))
-      gl.drawArrays(gl.TRIANGLES, 0, 3)
-      raf = requestAnimationFrame(tick)
-    }
-    tick()
-    return () => {
-      cancelAnimationFrame(raf)
-      window.removeEventListener('resize', fit)
-      gl.getExtension('WEBGL_lose_context')?.loseContext()
-    }
-  }, [])
-  return <canvas ref={ref} aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
-}
 
 const pics = [
   { src: '/assets/menu-gym.webp', alt: 'Andrei at the gym', pos: '50% 38%' },
@@ -133,7 +72,7 @@ export function Menu({ open, onClose }: { open: boolean; onClose: () => void }) 
   return (
     <div className={`mn${on ? ' on' : ''}`} role="dialog" aria-modal="true" aria-label="Menu">
       <style>{css}</style>
-      <Topo />
+      <ContourCanvas config={MENU_TOPO} paper={[7, 18, 43]} />
       <div style={{ position: 'absolute', inset: 0, display: 'flex' }}>
         <div className="col" style={{ flex: '1 1 52%', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'clamp(14px,2vw,34px)', padding: '90px 0 40px' }}>
           {[[0, 1], [2, 3]].map((pair, ci) => (

@@ -95,10 +95,9 @@ export class AvatarGL {
   private reveal = 1 // 0..1 reveal strength (touch: fades after the finger lifts)
   private touching = false
   // idle "brush strokes": scripted sweeps across the helmet while nobody is using the cursor
-  private helmetUV = { cx: 0.5, cy: 0.5, hw: 0.2 }
-  private stroke: { t0: number; dur: number; x0: number; y0: number; x1: number; y1: number; cy: number } | null = null
+  private helmetUV = { cx: 0.5, cy: 0.5, hw: 0.2, hh: 0.3, a: 1 }
+  private stroke: { kind: 'sweep' | 'bloom'; t0: number; dur: number; x0: number; y0: number; x1: number; y1: number; cx: number; cy: number; size: number } | null = null
   private nextStroke = 0
-  private strokeDir = 1
   private idle = false
   private lastMoveAt = -1e9
   private shape = new Vector4(0, 1, 0, 1) // seed, stretch, rotation, size
@@ -241,7 +240,7 @@ export class AvatarGL {
     const hh = HELMET_H * zoom
     ;(u.uHelmetSize.value as Vector2).set(hh * HELMET_ASPECT, hh)
     u.uHelmetY.value = hy
-    this.helmetUV = { cx: 0.5, cy: 0.5 + hy, hw: (hh * HELMET_ASPECT) / 2 / a }
+    this.helmetUV = { cx: 0.5, cy: 0.5 + hy, hw: (hh * HELMET_ASPECT) / 2 / a, hh: hh / 2, a }
     if (this.wireOn) {
       const kx = (hh * HELMET_ASPECT) / this.wireBase.x
       const ky = hh / this.wireBase.y
@@ -315,44 +314,69 @@ export class AvatarGL {
       }
       return
     }
-    // idle: paint-brush sweeps across the helmet, then a breather, then back the other way
+    // idle: random brush moves over the helmet: clean sweeps at any angle / size, and lobed blooms that swell and pop
     this.idle = now - this.lastPointer > 1800
     let k = 5.5
     if (this.idle) {
       const h = this.helmetUV
+      const r = Math.random
       if (!this.stroke && now > this.nextStroke) {
-        const dir = this.strokeDir
-        this.strokeDir = -dir
-        const reach = h.hw + 0.16
-        const rnd = () => Math.random() * 2 - 1
-        this.shape.set(0, 1, 0, 0.72) // idle strokes are clean and round
-        this.amp = 0
-        this.stroke = {
-          t0: now,
-          dur: 800 + Math.random() * 350,
-          x0: h.cx - dir * reach,
-          y0: h.cy + rnd() * 0.16,
-          x1: h.cx + dir * reach,
-          y1: h.cy + rnd() * 0.16,
-          cy: h.cy + rnd() * 0.22,
+        // random spot anywhere on the helmet (uv); sizes vary a lot
+        const px = h.cx + (r() * 2 - 1) * h.hw * 0.85
+        const py = h.cy + (r() * 2 - 1) * h.hh * 0.8
+        const size = 0.5 + r() * 0.9
+        if (r() < 0.4) {
+          this.shape.set(r() * 6.28, 1 + r() * 0.5, r() * 3.14, 1)
+          this.amp = 0.2 + r() * 0.25
+          this.stroke = { kind: 'bloom', t0: now, dur: 900 + r() * 900, x0: px, y0: py, x1: px, y1: py, cx: px, cy: py, size: size * 1.05 }
+          this.pos.set(px * 2 - 1, py * 2 - 1)
+          this.prev.copy(this.pos)
+        } else {
+          const ang = r() * Math.PI * 2
+          const dx = Math.cos(ang)
+          const dy = Math.sin(ang)
+          const L = h.hw + 0.16 + r() * 0.1 // uv half-length, runs clear off the helmet
+          const lx = dx * L
+          const ly = (dy * L) / h.a
+          const bend = (r() * 2 - 1) * 0.16
+          this.shape.set(0, 1, 0, size * 0.8)
+          this.amp = 0
+          this.stroke = {
+            kind: 'sweep',
+            t0: now,
+            dur: 650 + r() * 700,
+            x0: px - lx,
+            y0: py - ly,
+            x1: px + lx,
+            y1: py + ly,
+            cx: px - dy * bend,
+            cy: py + (dx * bend) / h.a,
+            size: size * 0.8,
+          }
         }
       }
       const st = this.stroke
       if (st) {
         const u = Math.min(1, (now - st.t0) / st.dur)
-        const e = u * u * (3 - 2 * u)
-        const x = st.x0 + (st.x1 - st.x0) * e
-        const y = (1 - e) * (1 - e) * st.y0 + 2 * (1 - e) * e * st.cy + e * e * st.y1
-        this.target.set(x * 2 - 1, y * 2 - 1)
-        k = 11
+        if (st.kind === 'bloom') {
+          const env = Math.pow(Math.sin(Math.PI * u), 0.75)
+          this.shape.w = st.size * env
+          this.target.set(st.x0 * 2 - 1, st.y0 * 2 - 1)
+        } else {
+          const e = u * u * (3 - 2 * u)
+          const x = (1 - e) * (1 - e) * st.x0 + 2 * (1 - e) * e * st.cx + e * e * st.x1
+          const y = (1 - e) * (1 - e) * st.y0 + 2 * (1 - e) * e * st.cy + e * e * st.y1
+          this.target.set(x * 2 - 1, y * 2 - 1)
+          k = 11
+        }
         if (u >= 1) {
           this.stroke = null
-          this.nextStroke = now + 900 + Math.random() * 1200
+          this.nextStroke = now + 500 + Math.random() * 1500
         }
       }
     } else {
       this.stroke = null
-      this.nextStroke = now + 900
+      this.nextStroke = now + 700
     }
     this.pos.set(smooth(this.pos.x, this.target.x, dt, k), smooth(this.pos.y, this.target.y, dt, k))
     const u = this.portrait.uniforms

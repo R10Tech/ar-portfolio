@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { ContourCanvas } from '../ContourCanvas'
+import { CONTOUR_DEFAULTS } from '../gl/background'
 import { projects } from '../data'
 
 const logos: Record<string, string> = {
@@ -8,11 +10,25 @@ const logos: Record<string, string> = {
 }
 const order = ['Shad', 'Altus', 'Kinetiq Science']
 const BLUE = '#6fa8ff'
+// dense, crisp survey-map contours: every level thin, every fourth one brighter
+const LEVELS = Array.from({ length: 40 }, (_, i) => -2.4 + i * 0.12)
+const TOPO = {
+  ...CONTOUR_DEFAULTS,
+  speed: 0.5,
+  scale: 0.5,
+  deformation: 1.9,
+  opacity: 0.26,
+  lineWidth: 0.9,
+  lineColor: [244, 241, 236] as [number, number, number],
+  levels: LEVELS,
+  levelColors: LEVELS.map((_, i) => (i % 4 === 0 ? [244, 241, 236] : [150, 150, 146])) as [number, number, number][],
+}
+const PAPER_DARK: [number, number, number] = [16, 16, 16]
 const INKW = '#f4f1ec'
 
 const css = `
-.wk{min-height:100vh;background:#101010 url(/assets/work-topo.webp) center/cover fixed;color:${INKW};font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;padding:clamp(96px,12vw,140px) clamp(20px,4vw,64px) 90px;animation:pageIn 380ms ease both}
-.wk .in{max-width:1240px;margin:0 auto}
+.wk{min-height:100vh;background:#101010;position:relative;isolation:isolate;color:${INKW};font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;padding:clamp(96px,12vw,140px) clamp(20px,4vw,64px) 90px;animation:pageIn 380ms ease both}
+.wk .in{max-width:1240px;margin:0 auto;position:relative;z-index:1}
 .wk .k{font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:500;opacity:.6}
 .wk h1{font-size:clamp(52px,10vw,150px);line-height:.88;letter-spacing:-0.05em;font-weight:700;margin:14px 0 clamp(36px,6vw,72px)}
 .wk h1 i{font-style:normal;color:${BLUE}}
@@ -49,6 +65,7 @@ export function Work() {
   return (
     <main className="wk">
       <style>{css}</style>
+      <ContourCanvas config={TOPO} paper={PAPER_DARK} style={{ position: 'fixed' }} />
       <div className="in">
         <div className="k">Work</div>
         <h1>
