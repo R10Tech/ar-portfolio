@@ -39,7 +39,7 @@ const TRAIL = 20
 const HELMET_H = 0.74
 const HELMET_ASPECT = 843 / 1087
 const HEAD_FROM_BOTTOM = 0.63 // helmet centre, as a fraction of image height from its bottom
-const LUKA_ASPECT = 870 / 1000
+const LUKA_ASPECT = 786 / 900
 
 // split every triangle into 4 (midpoints) for a finer mesh
 function subdivide(src: BufferGeometry): BufferGeometry {
