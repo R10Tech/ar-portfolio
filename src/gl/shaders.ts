@@ -1,3 +1,5 @@
+import { contourGLSL } from './background'
+
 // GLSL ES 3.00. three.js prepends "#version 300 es" because we use RawShaderMaterial + GLSL3.
 
 export const PORTRAIT_VS = /* glsl */ `
@@ -11,6 +13,8 @@ export const PORTRAIT_FS = /* glsl */ `
 precision highp float;
 uniform sampler2D uColor, uDepth, uHelmet, uWire;
 uniform vec2 uRes, uMouse;
+uniform vec4 uShape;
+uniform float uAmp, uDpr;
 uniform float uTime, uImgAspect, uZoom, uParallax, uRadius, uHelmetOn, uHelmetY, uWireOn;
 uniform vec2 uHelmetSize;
 uniform vec3 uTrail[20];
@@ -31,37 +35,25 @@ float fbm(vec2 p) {
   return v;
 }
 
-// lava-lamp backdrop: outlined blobs that drift, merge and split on slow loops (time only, independent of the cursor)
-vec3 topo(vec2 s, float aspect) {
-  vec2 q = (s - 0.5) * vec2(aspect, 1.0);
-  q += 0.07 * vec2(vnoise(q * 1.8 + uTime * 0.05), vnoise(q * 1.8 + 7.0 - uTime * 0.04)) - 0.035;
-  float f = 0.0;
-  for (int i = 0; i < 9; i++) {
-    float fi = float(i);
-    float ph = fi * 2.399;
-    vec2 c = vec2(sin(uTime * (0.05 + 0.011 * mod(fi, 4.0)) + ph * 1.7) * aspect * 0.46,
-                  sin(uTime * (0.04 + 0.009 * mod(fi, 3.0)) + ph * 1.3) * 0.44);
-    float r = 0.105 + 0.05 * sin(fi * 5.1) + 0.025 * sin(uTime * 0.2 + fi);
-    vec2 d = q - c;
-    f += r * r / (dot(d, d) + 1e-4);
-  }
-  float g = log(f) / log(1.9);
-  float w = fwidth(g);
-  float line = 1.0 - smoothstep(0.0, 1.0, abs(fract(g - 0.5) - 0.5) / max(w, 1e-4) - 0.8);
-  line *= step(-1.6, g) * step(g, 3.2);
-  return mix(PAPER, LINE, line * 0.55);
-}
-
-// liquid reveal mask: a union of soft blobs along the cursor trail, edge warped by noise
+${contourGLSL()}
+// reveal mask: union of clean-edged stamps along the cursor trail. Shape (lobes, stretch, rotation, size) is
+// re-rolled for every new gesture and keeps morphing while the cursor rests; idle strokes use plain round stamps.
 float revealMask(vec2 s, float aspect) {
-  float f = 0.0;
+  float cr = cos(uShape.z), sr = sin(uShape.z);
+  float ph = uShape.x + uTime * 1.1;
+  float f = -1.0;
   for (int i = 0; i < 20; i++) {
     vec3 t = uTrail[i];
+    if (t.z < 0.02) continue;
     vec2 d = (s - t.xy) * vec2(aspect, 1.0);
-    f = max(f, t.z * exp(-dot(d, d) / (uRadius * uRadius)));
+    d = vec2(cr * d.x + sr * d.y, -sr * d.x + cr * d.y);
+    d = vec2(d.x / uShape.y, d.y * uShape.y);
+    float ang = atan(d.y, d.x);
+    float shape = 1.0 + uAmp * (0.55 * sin(3.0 * ang + ph) + 0.45 * sin(2.0 * ang - ph * 1.3 + 1.7));
+    float R = uRadius * uShape.w * shape * (1.0 + 0.05 * sin(uTime * 2.2)) * t.z;
+    f = max(f, 1.0 - length(d) / R);
   }
-  float n = fbm(s * vec2(aspect, 1.0) * 7.0 + vec2(uTime * 0.35, -uTime * 0.25)) - 0.5;
-  return smoothstep(0.42, 0.52, f + n * 0.7 * smoothstep(0.0, 0.5, f));
+  return smoothstep(0.0, 0.012, f);
 }
 
 void main() {

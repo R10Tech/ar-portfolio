@@ -6,6 +6,7 @@ const BASE = '/assets'
 
 const INK = '#111'
 const RED = '#e3192b'
+const BLUE = '#1f4bd8'
 const font = '"Helvetica Neue", Helvetica, Arial, sans-serif'
 const small = { fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase' as const, fontWeight: 500 }
 
@@ -14,6 +15,10 @@ const css = `
 .hv{height:100vh;height:100dvh;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .hv h1{left:clamp(20px,4vw,64px);bottom:14vh;font-size:clamp(64px,13vw,230px)}
 .hv .blurb{right:clamp(20px,4vw,64px);top:38vh}
+.hv .rise{opacity:0;transform:translateY(46px)}
+.hv.go .rise{animation:rise 1000ms cubic-bezier(.2,.75,.2,1) both;animation-delay:var(--d,2.1s)}
+@keyframes rise{from{opacity:0;transform:translateY(46px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.hv .rise{opacity:1;transform:none;animation:none !important}}
 .hv .hint{display:none;color:#f4f1ec !important}
 @media (hover:none){.hv .hint{display:block}}
 @media (max-aspect-ratio:9/10){.hv .blurb{display:none}}
@@ -32,7 +37,9 @@ function Overlay() {
   return (
     <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', color: INK, fontFamily: font }}>
       <h1
+        className="rise"
         style={{
+          ['--d' as string]: '2.0s',
           position: 'absolute',
           margin: 0,
           lineHeight: 0.84,
@@ -45,13 +52,13 @@ function Overlay() {
           <br />
           Roman
         </span>
-        <span style={{ color: RED, opacity: 1 }}>.</span>
+        <span style={{ color: BLUE, opacity: 1 }}>.</span>
       </h1>
-      <div className="blurb" style={{ position: 'absolute', maxWidth: 240, fontSize: 14, lineHeight: 1.35 }}>
+      <div className="blurb rise" style={{ ['--d' as string]: '2.4s', position: 'absolute', maxWidth: 240, fontSize: 14, lineHeight: 1.35 }}>
         I build things people use. Move your cursor, there’s a helmet in here.
         <div style={{ ...small, color: RED, marginTop: 14 }}>No. 16</div>
       </div>
-      <div className="foot" style={{ position: 'absolute', bottom: 24, left: 28, right: 28, display: 'flex', justifyContent: 'space-between', gap: 12, ...small }}>
+      <div className="foot rise" style={{ ['--d' as string]: '2.6s', position: 'absolute', bottom: 24, left: 28, right: 28, display: 'flex', justifyContent: 'space-between', gap: 12, ...small }}>
         <span>Founder · Systems engineer</span>
         <Link to="/work" style={{ color: 'inherit', textDecoration: 'none', pointerEvents: 'auto' }}>See the work →</Link>
       </div>
@@ -153,7 +160,7 @@ export function Home() {
   return (
     <>
     <style>{css}</style>
-    <div ref={heroRef} className="hv" style={{ position: 'relative', background: bg, overflow: 'hidden' }}>
+    <div ref={heroRef} className={`hv${ready ? ' go' : ''}`} style={{ position: 'relative', background: bg, overflow: 'hidden' }}>
       {/* instant first paint: plain image, same framing as the shader */}
       <img
         src={`${BASE}/portrait.webp`}

@@ -18,6 +18,7 @@ import {
   TextureLoader,
   Vector2,
   Vector3,
+  Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
   WireframeGeometry,
@@ -99,6 +100,12 @@ export class AvatarGL {
   private nextStroke = 0
   private strokeDir = 1
   private idle = false
+  private lastMoveAt = -1e9
+  private shape = new Vector4(0, 1, 0, 1) // seed, stretch, rotation, size
+  private amp = 0.25 // lobe amplitude (0 = perfectly round, used by idle strokes)
+  private introT = 0
+  private introDone = false
+  private zoom = 1
 
   private constructor(private opts: AvatarOptions, tex: Texture<any>[], wire: Object3D | null) {
     if (opts.mobile) this.reveal = 0
@@ -132,6 +139,9 @@ export class AvatarGL {
         uParallax: { value: opts.reduceMotion ? 0.4 : 1.0 },
         uMouse: { value: new Vector2() },
         uRadius: { value: 0.16 },
+        uShape: { value: new Vector4(0, 1, 0, 1) },
+        uAmp: { value: 0.25 },
+        uDpr: { value: 1 },
         uTrail: { value: this.trail },
       },
     })
@@ -196,9 +206,20 @@ export class AvatarGL {
     this.touching = on
   }
 
+  // every new gesture rolls a new blob: lobes, stretch, rotation and size are random
+  private newGesture() {
+    const r = Math.random
+    this.shape.set(r() * 6.28, 1 + r() * 0.45, r() * 3.14, 0.8 + r() * 0.55)
+    this.amp = 0.16 + r() * 0.24
+  }
+
   setPointer(x: number, y: number) {
     this.target.set(x, y)
-    this.lastPointer = performance.now()
+    if (!this.introDone) return
+    const now = performance.now()
+    if (now - this.lastMoveAt > 450) this.newGesture()
+    this.lastMoveAt = now
+    this.lastPointer = now
   }
 
   resize(cssW: number, cssH: number) {
@@ -214,6 +235,8 @@ export class AvatarGL {
     const zoom = Math.min(1, Math.max(0.55, a / (this.opts.imgAspect * 0.9)))
     const u = this.portrait.uniforms
     u.uZoom.value = zoom
+    this.zoom = zoom
+    u.uDpr.value = dpr
     const hy = HEAD_FROM_BOTTOM * zoom - 0.5
     const hh = HELMET_H * zoom
     ;(u.uHelmetSize.value as Vector2).set(hh * HELMET_ASPECT, hh)
@@ -232,6 +255,7 @@ export class AvatarGL {
 
   start() {
     if (this.running) return
+    if (this.opts.reduceMotion && !this.introDone) this.introDone = true
     this.running = true
     this.last = performance.now()
     if (!this.nextStroke) this.nextStroke = this.last + 1500
@@ -260,6 +284,37 @@ export class AvatarGL {
 
   private step(dt: number, now: number) {
     this.t += dt
+    const u0 = this.portrait.uniforms
+    if (!this.introDone) {
+      // greeting: a big blob swells out of the helmet, holds, then melts away to leave the face
+      this.introT += dt
+      const T = this.introT
+      const ease3 = (x: number) => 1 - Math.pow(1 - x, 3)
+      const io = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2)
+      const rmax = 0.66 * this.zoom
+      let r = 0
+      if (T > 0.25 && T <= 1.15) r = rmax * ease3((T - 0.25) / 0.9)
+      else if (T > 1.15 && T <= 1.75) r = rmax * (1 + 0.025 * Math.sin((T - 1.15) * 9))
+      else if (T > 1.75) r = rmax * (1 - io(Math.min(1, (T - 1.75) / 1.1)))
+      const h = this.helmetUV
+      this.trail.forEach((p) => p.set(h.cx, h.cy, 0))
+      this.trail[0].set(h.cx, h.cy, r > 0.001 ? 1 : 0)
+      this.target.set(0, 0)
+      this.pos.set(smooth(this.pos.x, 0, dt, 5), smooth(this.pos.y, 0, dt, 5))
+      u0.uTime.value = this.t
+      ;(u0.uMouse.value as Vector2).copy(this.pos)
+      u0.uRadius.value = Math.max(r, 1e-3)
+      ;(u0.uShape.value as Vector4).set(1.3, 1.12, 0.4, 1)
+      u0.uAmp.value = 0.28
+      if (T > 2.9) {
+        this.introDone = true
+        this.nextStroke = now + 2200
+        this.lastPointer = now - 2500
+        this.trail.forEach((p) => p.set(h.cx, h.cy, 0))
+        this.prev.copy(this.pos)
+      }
+      return
+    }
     // idle: paint-brush sweeps across the helmet, then a breather, then back the other way
     this.idle = now - this.lastPointer > 2500
     let k = 5.5
@@ -270,6 +325,8 @@ export class AvatarGL {
         this.strokeDir = -dir
         const reach = h.hw + 0.16
         const rnd = () => Math.random() * 2 - 1
+        this.shape.set(0, 1, 0, 0.72) // idle strokes are clean and round
+        this.amp = 0
         this.stroke = {
           t0: now,
           dur: 1100 + Math.random() * 500,
@@ -305,9 +362,12 @@ export class AvatarGL {
     // reveal: blob radius swells with cursor speed; trail is a short history of cursor positions
     const speed = this.pos.distanceTo(this.prev) / Math.max(dt, 1e-3)
     this.prev.copy(this.pos)
-    this.reveal = this.opts.mobile ? smooth(this.reveal, this.touching || this.idle ? 1 : 0, dt, this.touching ? 12 : 1.6) : 1
+    const brushDown = this.opts.mobile ? this.touching || (this.idle && !!this.stroke) : !this.idle || !!this.stroke
+    this.reveal = smooth(this.reveal, brushDown ? 1 : 0, dt, brushDown ? 14 : this.opts.mobile ? 1.6 : 6)
     this.energy = smooth(this.energy, Math.min(speed * 0.25, 1), dt, 3)
     u.uRadius.value = 0.2 + 0.1 * this.energy
+    ;(u.uShape.value as Vector4).copy(this.shape)
+    u.uAmp.value = this.amp
     this.trailClock += dt
     if (this.trailClock > 0.025) {
       this.trailClock = 0
