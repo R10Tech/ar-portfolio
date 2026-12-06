@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 // Luka's bed: two separate stacked assets (same canvas, so they register exactly).
 // The wireframe bed carries a subtle left-to-right opacity wipe; Luka sits on top, settled into the molded dent.
 const css = `
-.mb{position:relative;width:clamp(300px,58vw,620px);aspect-ratio:1400/1044}
+.mb{position:relative;width:min(100%,clamp(300px,58vw,620px));aspect-ratio:1400/1044}
 .mb img{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}
 .mb .bed{
   -webkit-mask-image:linear-gradient(90deg,#000 0,#000 40%,transparent 60%);
