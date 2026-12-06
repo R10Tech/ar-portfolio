@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AvatarGL } from '../gl/AvatarGL'
+import { Footer } from '../Footer'
 import { introGate } from '../intro'
 import { Link } from '../router'
 
@@ -13,11 +14,16 @@ const small = { fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase
 
 // editorial type layer (supplemental HTML over the WebGL scene)
 const css = `
-.hv{height:100vh;height:100dvh;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.hv{height:100vh;height:100dvh;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .hv h1{left:clamp(20px,4vw,64px);bottom:14vh;font-size:clamp(64px,13vw,230px)}
 .hv .blurb{right:clamp(20px,4vw,64px);top:38vh}
 .hv .rise{opacity:0;transform:translateY(46px)}
 .hv.go .rise{animation:rise 1000ms cubic-bezier(.2,.75,.2,1) both;animation-delay:var(--d,2.1s)}
+@media (hover:none){.hv.lock{touch-action:none;overscroll-behavior:none}}
+.hv .lk{display:none;position:absolute;right:18px;bottom:18px;align-items:center;gap:14px;border:0;background:none;color:#fff;font:inherit;font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}
+.hv .lk b{width:56px;height:56px;border-radius:14px;background:${BLUE};display:grid;place-items:center;transition:transform 250ms cubic-bezier(.2,.7,.2,1)}
+.hv .lk:active b{transform:scale(.92)}
+@media (hover:none){.hv .lk{display:flex}}
 @keyframes rise{from{opacity:0;transform:translateY(46px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.hv .rise{opacity:1;transform:none;animation:none !important}}
 .hv .swp{display:none}
@@ -31,11 +37,12 @@ const css = `
 @media (max-aspect-ratio:2/3){
   .hv h1{top:78px;bottom:auto;font-size:clamp(52px,19vw,150px)}
   .hv .blurb{display:none}
-  .hv .foot span:nth-child(n+2){display:none}
+  .hv .foot span{display:none}
+  .hv .go2{white-space:nowrap}
   .hv .foot{justify-content:flex-start !important;gap:22px !important;color:#f4f1ec}
-  .hv .hint{bottom:110px !important;color:#f4f1ec !important}
+  .hv .hint{bottom:96px !important;color:#f4f1ec !important}
 }
-@media (max-width:760px){.hv .foot{left:18px !important;right:18px !important;bottom:18px !important;font-size:11px !important}}
+@media (max-width:760px){.hv .foot{left:18px !important;right:18px !important;bottom:26px !important;font-size:11px !important}}
 `
 
 // editorial type layer (supplemental HTML over the WebGL scene)
@@ -75,9 +82,28 @@ function Overlay() {
 export function Home() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const heroRef = useRef<HTMLDivElement>(null)
-  const hintRef = useRef<HTMLDivElement>(null)
   const [bg, setBg] = useState('#f4f1ec')
   const [ready, setReady] = useState(false)
+  // touch devices: the page scrolls normally; "lock" freezes it so swiping paints the helmet reveal instead
+  const [locked, setLocked] = useState(false)
+  const lockedRef = useRef(false)
+  lockedRef.current = locked
+  const glRef = useRef<AvatarGL | undefined>(undefined)
+
+  useEffect(() => {
+    if (!locked) return
+    const root = document.documentElement
+    const prev = [root.style.overflow, document.body.style.overflow, root.style.overscrollBehavior]
+    root.style.overflow = document.body.style.overflow = 'hidden'
+    root.style.overscrollBehavior = 'none'
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    return () => {
+      root.style.overflow = prev[0]
+      document.body.style.overflow = prev[1]
+      root.style.overscrollBehavior = prev[2]
+      glRef.current?.setTouch(false)
+    }
+  }, [locked])
 
   useEffect(() => {
     let gl: AvatarGL | undefined
@@ -94,23 +120,17 @@ export function Home() {
     }
     // touch / pen: press and swipe on the hero to reveal the helmet
     const onDown = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse') return
+      if (e.pointerType === 'mouse' || !lockedRef.current) return
       if ((e.target as HTMLElement).closest('a')) return
       toGL(e)
       gl?.setTouch(true)
-      if (hintRef.current) hintRef.current.style.opacity = '0'
     }
     const onTouchMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') toGL(e)
+      if (e.pointerType !== 'mouse' && lockedRef.current) toGL(e)
     }
     const onUp = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') gl?.setTouch(false)
     }
-    // locked home screen: the page itself never scrolls here
-    const root = document.documentElement
-    const prev = [root.style.overflow, document.body.style.overflow, root.style.overscrollBehavior]
-    root.style.overflow = document.body.style.overflow = 'hidden'
-    root.style.overscrollBehavior = 'none'
     const onVis = () => (document.hidden ? gl?.stop() : gl?.start())
 
     ;(async () => {
@@ -120,7 +140,7 @@ export function Home() {
       // three.js is a separate chunk: it downloads after the poster has already painted
       const { AvatarGL } = await import('../gl/AvatarGL')
       if (cancelled) return
-      gl = await AvatarGL.create({
+      gl = glRef.current = await AvatarGL.create({
         canvas,
         base: BASE,
         imgAspect: meta.w / meta.h,
@@ -157,9 +177,6 @@ export function Home() {
       hero.removeEventListener('pointermove', onTouchMove)
       hero.removeEventListener('pointerup', onUp)
       hero.removeEventListener('pointercancel', onUp)
-      root.style.overflow = prev[0]
-      document.body.style.overflow = prev[1]
-      root.style.overscrollBehavior = prev[2]
       document.removeEventListener('visibilitychange', onVis)
       gl?.dispose()
     }
@@ -168,7 +185,7 @@ export function Home() {
   return (
     <>
     <style>{css}</style>
-    <div ref={heroRef} className={`hv${ready ? ' go' : ''}`} style={{ position: 'relative', background: bg, overflow: 'hidden' }}>
+    <div ref={heroRef} className={`hv${ready ? ' go' : ''}${locked ? ' lock' : ''}`} style={{ position: 'relative', background: bg, overflow: 'hidden' }}>
       {/* instant first paint: plain image, same framing as the shader */}
       <img
         src={`${BASE}/portrait.webp`}
@@ -200,10 +217,25 @@ export function Home() {
         }}
       />
       <Overlay />
-      <div ref={hintRef} className="hint" style={{ position: 'absolute', left: 0, right: 0, bottom: 64, textAlign: 'center', pointerEvents: 'none', color: INK, fontFamily: font, ...small, transition: 'opacity 500ms' }}>
+      <button type="button" className="lk" onClick={() => setLocked((l) => !l)} aria-pressed={locked}>
+        <span>{locked ? 'Back to scroll' : 'Tap to lock'}</span>
+        <b aria-hidden>
+          {locked ? (
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round"><path d="M5 5l14 14M19 5L5 19" /></svg>
+          ) : (
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" /></svg>
+          )}
+        </b>
+      </button>
+      <div className="hint" style={{ opacity: locked ? 1 : 0, position: 'absolute', left: 0, right: 0, bottom: 64, textAlign: 'center', pointerEvents: 'none', color: INK, fontFamily: font, ...small, transition: 'opacity 500ms' }}>
         <span>Swipe to reveal ↔</span>
       </div>
     </div>
+    <section style={{ background: bg, padding: 'clamp(60px,9vw,110px) clamp(20px,4vw,56px) clamp(36px,5vw,64px)' }}>
+      <div style={{ maxWidth: 1180, margin: '0 auto' }}>
+        <Footer />
+      </div>
+    </section>
     </>
   )
 }
