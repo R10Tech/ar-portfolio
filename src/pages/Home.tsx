@@ -48,13 +48,11 @@ function Overlay() {
         <span style={{ color: RED, opacity: 1 }}>.</span>
       </h1>
       <div className="blurb" style={{ position: 'absolute', maxWidth: 240, fontSize: 14, lineHeight: 1.35 }}>
-        A pixel-minded portfolio for products I actually care about.
+        I build things people use. Move your cursor, there’s a helmet in here.
         <div style={{ ...small, color: RED, marginTop: 14 }}>No. 16</div>
       </div>
       <div className="foot" style={{ position: 'absolute', bottom: 24, left: 28, right: 28, display: 'flex', justifyContent: 'space-between', gap: 12, ...small }}>
-        <span>Founder</span>
-        <span>Systems engineer</span>
-        <span>3k+ app users</span>
+        <span>Founder · Systems engineer</span>
         <Link to="/work" style={{ color: 'inherit', textDecoration: 'none', pointerEvents: 'auto' }}>See the work →</Link>
       </div>
     </div>

@@ -9,7 +9,7 @@ export function App() {
   const path = usePath().replace(/\/+$/, '') || '/'
   return (
     <>
-      <style>{'@keyframes pageIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}a:focus-visible{outline:2px solid #e3192b;outline-offset:3px}@media (max-width:760px){.stack{grid-template-columns:1fr !important;gap:20px !important}.hdr{padding:16px 18px !important;font-size:11px !important}.hdr nav{gap:16px !important}}'}</style>
+      <style>{'@keyframes pageIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}a:focus-visible{outline:2px solid #e3192b;outline-offset:3px}@media (max-width:760px){.stack{grid-template-columns:1fr !important;gap:20px !important}.hdr{padding:14px 16px !important;font-size:11px !important}}'}</style>
       <Header />
       {path === '/work' ? <Work /> : path === '/about' ? <About /> : path === '/contact' ? <Contact /> : <Home />}
     </>
