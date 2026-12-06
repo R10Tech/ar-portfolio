@@ -93,6 +93,12 @@ export class AvatarGL {
   private wireBase = new Vector3(1, 1, 1) // mesh size before fitting
   private reveal = 1 // 0..1 reveal strength (touch: fades after the finger lifts)
   private touching = false
+  // idle "brush strokes": scripted sweeps across the helmet while nobody is using the cursor
+  private helmetUV = { cx: 0.5, cy: 0.5, hw: 0.2 }
+  private stroke: { t0: number; dur: number; x0: number; y0: number; x1: number; y1: number; cy: number } | null = null
+  private nextStroke = 0
+  private strokeDir = 1
+  private idle = false
 
   private constructor(private opts: AvatarOptions, tex: Texture<any>[], wire: Object3D | null) {
     if (opts.mobile) this.reveal = 0
@@ -212,6 +218,7 @@ export class AvatarGL {
     const hh = HELMET_H * zoom
     ;(u.uHelmetSize.value as Vector2).set(hh * HELMET_ASPECT, hh)
     u.uHelmetY.value = hy
+    this.helmetUV = { cx: 0.5, cy: 0.5 + hy, hw: (hh * HELMET_ASPECT) / 2 / a }
     if (this.wireOn) {
       const kx = (hh * HELMET_ASPECT) / this.wireBase.x
       const ky = hh / this.wireBase.y
@@ -227,6 +234,7 @@ export class AvatarGL {
     if (this.running) return
     this.running = true
     this.last = performance.now()
+    if (!this.nextStroke) this.nextStroke = this.last + 1500
     const tick = (now: number) => {
       if (!this.running) return
       this.raf = requestAnimationFrame(tick)
@@ -252,11 +260,44 @@ export class AvatarGL {
 
   private step(dt: number, now: number) {
     this.t += dt
-    // idle drift when the cursor has been still for a while (also the touch / reduced-motion path)
-    if (!this.opts.mobile && now - this.lastPointer > 3000) {
-      this.target.set(Math.sin(this.t * 0.35) * 0.35, Math.cos(this.t * 0.27) * 0.2)
+    // idle: paint-brush sweeps across the helmet, then a breather, then back the other way
+    this.idle = now - this.lastPointer > 2500
+    let k = 5.5
+    if (this.idle) {
+      const h = this.helmetUV
+      if (!this.stroke && now > this.nextStroke) {
+        const dir = this.strokeDir
+        this.strokeDir = -dir
+        const reach = h.hw + 0.16
+        const rnd = () => Math.random() * 2 - 1
+        this.stroke = {
+          t0: now,
+          dur: 1100 + Math.random() * 500,
+          x0: h.cx - dir * reach,
+          y0: h.cy + rnd() * 0.16,
+          x1: h.cx + dir * reach,
+          y1: h.cy + rnd() * 0.16,
+          cy: h.cy + rnd() * 0.22,
+        }
+      }
+      const st = this.stroke
+      if (st) {
+        const u = Math.min(1, (now - st.t0) / st.dur)
+        const e = u * u * (3 - 2 * u)
+        const x = st.x0 + (st.x1 - st.x0) * e
+        const y = (1 - e) * (1 - e) * st.y0 + 2 * (1 - e) * e * st.cy + e * e * st.y1
+        this.target.set(x * 2 - 1, y * 2 - 1)
+        k = 11
+        if (u >= 1) {
+          this.stroke = null
+          this.nextStroke = now + 1400 + Math.random() * 1800
+        }
+      }
+    } else {
+      this.stroke = null
+      this.nextStroke = now + 1200
     }
-    this.pos.set(smooth(this.pos.x, this.target.x, dt, 5.5), smooth(this.pos.y, this.target.y, dt, 5.5))
+    this.pos.set(smooth(this.pos.x, this.target.x, dt, k), smooth(this.pos.y, this.target.y, dt, k))
     const u = this.portrait.uniforms
     u.uTime.value = this.t
     ;(u.uMouse.value as Vector2).copy(this.pos)
@@ -264,7 +305,7 @@ export class AvatarGL {
     // reveal: blob radius swells with cursor speed; trail is a short history of cursor positions
     const speed = this.pos.distanceTo(this.prev) / Math.max(dt, 1e-3)
     this.prev.copy(this.pos)
-    this.reveal = this.opts.mobile ? smooth(this.reveal, this.touching ? 1 : 0, dt, this.touching ? 12 : 1.6) : 1
+    this.reveal = this.opts.mobile ? smooth(this.reveal, this.touching || this.idle ? 1 : 0, dt, this.touching ? 12 : 1.6) : 1
     this.energy = smooth(this.energy, Math.min(speed * 0.25, 1), dt, 3)
     u.uRadius.value = 0.2 + 0.1 * this.energy
     this.trailClock += dt

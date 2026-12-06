@@ -31,18 +31,25 @@ float fbm(vec2 p) {
   return v;
 }
 
-// contour lines of a slowly drifting height field (time only: independent of the cursor)
+// lava-lamp backdrop: outlined blobs that drift, merge and split on slow loops (time only, independent of the cursor)
 vec3 topo(vec2 s, float aspect) {
   vec2 q = (s - 0.5) * vec2(aspect, 1.0);
-  float h = fbm(q * 2.3 + vec2(3.0, 7.0) + vec2(uTime * 0.012, uTime * 0.008));
-  float f = h * 9.0;
-  float w = fwidth(f);
-  float line = 1.0 - smoothstep(0.0, 1.0, abs(fract(f - 0.5) - 0.5) / max(w, 1e-4) - 0.7);
-  float g = f / 5.0;
-  float wg = fwidth(g);
-  float idx = 1.0 - smoothstep(0.0, 1.0, abs(fract(g - 0.5) - 0.5) / max(wg, 1e-4) - 1.6);
-  float k = clamp(line * 0.16 + idx * 0.22, 0.0, 1.0);
-  return mix(PAPER, LINE, k);
+  q += 0.07 * vec2(vnoise(q * 1.8 + uTime * 0.05), vnoise(q * 1.8 + 7.0 - uTime * 0.04)) - 0.035;
+  float f = 0.0;
+  for (int i = 0; i < 9; i++) {
+    float fi = float(i);
+    float ph = fi * 2.399;
+    vec2 c = vec2(sin(uTime * (0.05 + 0.011 * mod(fi, 4.0)) + ph * 1.7) * aspect * 0.46,
+                  sin(uTime * (0.04 + 0.009 * mod(fi, 3.0)) + ph * 1.3) * 0.44);
+    float r = 0.105 + 0.05 * sin(fi * 5.1) + 0.025 * sin(uTime * 0.2 + fi);
+    vec2 d = q - c;
+    f += r * r / (dot(d, d) + 1e-4);
+  }
+  float g = log(f) / log(1.9);
+  float w = fwidth(g);
+  float line = 1.0 - smoothstep(0.0, 1.0, abs(fract(g - 0.5) - 0.5) / max(w, 1e-4) - 0.8);
+  line *= step(-1.6, g) * step(g, 3.2);
+  return mix(PAPER, LINE, line * 0.55);
 }
 
 // liquid reveal mask: a union of soft blobs along the cursor trail, edge warped by noise
