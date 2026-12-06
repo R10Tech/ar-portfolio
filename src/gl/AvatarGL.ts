@@ -331,10 +331,10 @@ export class AvatarGL {
         // guardrails: every stroke is a clean pass from one side of the helmet to the other (alternating direction),
         // at a gentle angle, with a steady size and pace. The brush is snapped to the start point off-helmet,
         // so it never travels in from wherever the last stroke ended.
-        const size = 0.75 + r() * 0.25
-        if (r() < 0.2) {
+        const size = 1.1 + r() * 0.3
+        if (r() < 0.12) {
           // occasional bloom, always on the helmet shell above the face, with a modest size
-          const px = h.cx + (r() * 2 - 1) * h.hw * 0.4
+          const px = h.cx + (r() * 2 - 1) * h.hw * 0.35
           const py = h.cy + h.hh * (0.1 + r() * 0.35)
           this.shape.set(r() * 6.28, 1 + r() * 0.3, r() * 3.14, 1)
           this.amp = 0.2 + r() * 0.15
@@ -347,11 +347,11 @@ export class AvatarGL {
           const dy = Math.sin(tilt)
           const L = h.hw + 0.14 // start and end just outside the helmet
           const px = h.cx
-          const py = h.cy + h.hh * (0.05 + r() * 0.5) // sweep the shell, keep clear of the chin line
+          const py = h.cy + h.hh * (-0.15 + r() * 0.75) // sweep the whole shell, stay above the chin line
           const lx = dx * L
           const ly = (dy * L) / h.a
           const bend = (r() * 2 - 1) * 0.05
-          this.shape.set(0, 1, 0, size * 0.8)
+          this.shape.set(0, 1, 0, size * 0.85)
           this.amp = 0
           this.stroke = {
             kind: 'sweep',
@@ -363,7 +363,7 @@ export class AvatarGL {
             y1: py + ly,
             cx: px - dy * bend,
             cy: py + (dx * bend) / h.a,
-            size: size * 0.8,
+            size: size * 0.85,
           }
           this.pos.set(this.stroke.x0 * 2 - 1, this.stroke.y0 * 2 - 1)
         }
@@ -388,7 +388,7 @@ export class AvatarGL {
         }
         if (u >= 1) {
           this.stroke = null
-          this.nextStroke = now + 900 + Math.random() * 900
+          this.nextStroke = now + 250 + Math.random() * 700
         }
       }
     } else {
