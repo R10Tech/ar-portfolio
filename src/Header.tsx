@@ -8,7 +8,8 @@ export function Header() {
   const path = usePath()
   const [open, setOpen] = useState(false)
   useEffect(() => setOpen(false), [path])
-  const color = open ? '#eaf4ff' : INK
+  const dark = path === '/work' || open
+  const color = dark ? '#eaf4ff' : INK
   return (
     <>
       <Menu open={open} onClose={() => setOpen(false)} />
@@ -51,7 +52,7 @@ export function Header() {
             padding: 0,
             cursor: 'pointer',
             color: 'inherit',
-            background: open ? 'rgba(234,244,255,.08)' : 'rgba(244,241,236,.55)',
+            background: dark ? 'rgba(234,244,255,.08)' : 'rgba(244,241,236,.55)',
             border: '1.5px solid currentColor',
             borderRadius: 12,
             backdropFilter: 'blur(6px)',

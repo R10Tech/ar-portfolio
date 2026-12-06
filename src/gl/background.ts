@@ -10,6 +10,8 @@ export interface ContourConfig {
   lineWidth: number // CSS px
   lineColor: [number, number, number] // 0-255
   levels: number[] // iso levels of the field (roughly -2..2)
+  levelColors?: [number, number, number][] // optional colour per level (defaults to lineColor)
+  paper?: [number, number, number] // optional background colour override (0-255)
 }
 
 export const CONTOUR_DEFAULTS: ContourConfig = {
@@ -26,10 +28,13 @@ const f = (n: number) => n.toFixed(4)
 
 // GLSL: `vec3 topo(vec2 s, float aspect)`; needs vnoise(), uTime, uDpr and a PAPER constant in scope
 export function contourGLSL(c: ContourConfig = CONTOUR_DEFAULTS): string {
-  const col = c.lineColor.map((v) => f(v / 255)).join(',')
   const lines = c.levels
-    .map((l) => `  line = max(line, 1.0 - smoothstep(hw, hw + 1.0, abs(fld - (${f(l)})) / px));`)
+    .map((l, i) => {
+      const lc = (c.levelColors?.[i] ?? c.lineColor).map((v) => f(v / 255)).join(',')
+      return `  col = mix(col, vec3(${lc}), (1.0 - smoothstep(hw, hw + 1.0, abs(fld - (${f(l)})) / px)) * ${f(c.opacity)});`
+    })
     .join('\n')
+  const base = c.paper ? `vec3(${c.paper.map((v) => f(v / 255)).join(',')})` : 'PAPER'
   return /* glsl */ `
 float cfield(vec2 p) {
   float t = uTime * ${f(c.speed * 0.045)};
@@ -44,9 +49,9 @@ vec3 topo(vec2 s, float aspect) {
   float fld = cfield((s - 0.5) * vec2(aspect, 1.0));
   float px = max(fwidth(fld), 1e-5);
   float hw = ${f(c.lineWidth)} * uDpr * 0.5;
-  float line = 0.0;
+  vec3 col = ${base};
 ${lines}
-  return mix(PAPER, vec3(${col}), line * ${f(c.opacity)});
+  return col;
 }
 `
 }

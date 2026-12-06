@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { CONTOUR_DEFAULTS, contourGLSL } from './gl/background'
 import { links } from './data'
 import { Link, usePath } from './router'
 import { font } from './theme'
@@ -15,27 +16,17 @@ function Topo() {
     if (!gl) return
     const vs = '#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'
     const fs = `#version 300 es
-precision highp float;uniform vec2 r;uniform float t;out vec4 o;
+precision highp float;uniform vec2 r;uniform float uTime;uniform float uDpr;out vec4 o;
+const vec3 PAPER=vec3(.027,.071,.169);
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n(p);p=p*2.03+vec2(17.1,9.2);a*=.5;}return v;}
-void main(){
-  vec2 s=gl_FragCoord.xy/r;vec2 q=(s-.5)*vec2(r.x/r.y,1.);
-  float f=fbm(q*2.1+vec2(3.,7.)+vec2(t*.012,t*.008))*10.;
-  float w=fwidth(f);
-  float l=1.-smoothstep(0.,1.,abs(fract(f-.5)-.5)/max(w,1e-4)-.7);
-  float g=f/5.;float wg=fwidth(g);
-  float x=1.-smoothstep(0.,1.,abs(fract(g-.5)-.5)/max(wg,1e-4)-1.4);
-  vec3 bg=vec3(.027,.071,.169);
-  vec3 dark=vec3(.11,.22,.52);
-  vec3 light=vec3(.62,.82,1.);
-  vec3 c=mix(bg,dark,l*.5);
-  c=mix(c,light,x*.4);
-  o=vec4(c,1.);}`
+float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+${contourGLSL({ ...CONTOUR_DEFAULTS, opacity: 0.55, lineWidth: 1, lineColor: [159, 208, 255], levelColors: [[38, 84, 190], [159, 208, 255], [70, 130, 230]] })}
+void main(){o=vec4(topo(gl_FragCoord.xy/r,r.x/r.y),1.);}`
     const sh = (t: number, s: string) => {
       const o = gl.createShader(t)!
       gl.shaderSource(o, s)
       gl.compileShader(o)
+      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o), s)
       return o
     }
     const pr = gl.createProgram()!
@@ -50,7 +41,8 @@ void main(){
     gl.enableVertexAttribArray(loc)
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0)
     const ur = gl.getUniformLocation(pr, 'r')
-    const ut = gl.getUniformLocation(pr, 't')
+    const ut = gl.getUniformLocation(pr, 'uTime')
+    const ud = gl.getUniformLocation(pr, 'uDpr')
     const fit = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
       c.width = Math.floor(c.clientWidth * dpr)
@@ -63,7 +55,8 @@ void main(){
     const t0 = performance.now()
     const tick = () => {
       gl.uniform2f(ur, c.width, c.height)
-      gl.uniform1f(ut, (performance.now() - t0) / 1000)
+      gl.uniform1f(ut, (performance.now() - t0) / 1000 + 12)
+      gl.uniform1f(ud, c.width / Math.max(1, c.clientWidth))
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       raf = requestAnimationFrame(tick)
     }
@@ -78,10 +71,10 @@ void main(){
 }
 
 const pics = [
-  { src: '/assets/helmet.webp', alt: 'Racing helmet', contain: true },
-  { src: '/assets/racing-portrait.jpg', alt: 'Andrei at the kart track' },
-  { src: '/assets/capstone-portrait.png', alt: 'N-ICE Kart' },
-  { src: '/assets/luka-lounge.webp', alt: 'Luka', contain: true },
+  { src: '/assets/menu-gym.webp', alt: 'Andrei at the gym', pos: '50% 38%' },
+  { src: '/assets/racing-portrait.jpg', alt: 'Andrei at the kart track', pos: 'center' },
+  { src: '/assets/menu-porsche.webp', alt: 'Porsche GT4 race car', pos: '35% 50%' },
+  { src: '/assets/capstone-portrait.png', alt: 'N-ICE Kart', pos: 'center' },
 ]
 
 const items = [
@@ -101,6 +94,8 @@ const css = `
 .mn a.big{display:inline-block;position:relative;color:inherit;text-decoration:none;font-weight:800;text-transform:uppercase;letter-spacing:-0.035em;line-height:.92;font-size:clamp(46px,8.2vw,124px);transition:color 200ms}
 .mn a.big:hover{color:${LIGHT}}
 .mn a.big svg{position:absolute;left:-4%;width:108%;top:50%;height:18px;margin-top:-9px;pointer-events:none}
+.mn .mi{filter:grayscale(1) contrast(1.05) brightness(.95);transition:filter 500ms ease,transform 700ms cubic-bezier(.2,.7,.2,1)}
+.mn .pic:hover .mi{filter:none;transform:scale(1.04)}
 .mn .sm{color:inherit;text-decoration:none;font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;opacity:.85}
 .mn .sm:hover{opacity:1;color:${LIGHT}}
 @media (max-width:760px){.mn .col{display:none !important}.mn .nav{align-items:flex-start !important;padding-left:22px !important}}
@@ -147,12 +142,13 @@ export function Menu({ open, onClose }: { open: boolean; onClose: () => void }) 
                 <div
                   key={k}
                   className="pic"
-                  style={{ ['--i' as string]: k, width: 'clamp(150px,19vw,300px)', aspectRatio: '3 / 4', overflow: 'hidden', background: pics[k].contain ? '#d7e3f2' : '#0f2352' }}
+                  style={{ ['--i' as string]: k, width: 'clamp(150px,19vw,300px)', aspectRatio: '3 / 4', overflow: 'hidden', background: '#0f2352' }}
                 >
                   <img
+                    className="mi"
                     src={pics[k].src}
                     alt={pics[k].alt}
-                    style={{ width: '100%', height: '100%', objectFit: pics[k].contain ? 'contain' : 'cover', display: 'block', filter: pics[k].contain ? 'none' : 'grayscale(1) contrast(1.05) brightness(.95)', mixBlendMode: pics[k].contain ? 'normal' : 'normal' }}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: pics[k].pos, display: 'block' }}
                   />
                 </div>
               ))}
