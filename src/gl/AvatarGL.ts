@@ -297,7 +297,11 @@ export class AvatarGL {
       else if (T > 1.75) r = rmax * (1 - io(Math.min(1, (T - 1.75) / 1.1)))
       const h = this.helmetUV
       this.trail.forEach((p) => p.set(h.cx, h.cy, 0))
-      this.trail[0].set(h.cx, h.cy, r > 0.001 ? 1 : 0)
+      // the melt-away is a wipe: the blob shrinks while sliding off toward one side
+      const slide = T > 1.75 ? io(Math.min(1, (T - 1.75) / 1.1)) * h.hw * 0.9 : 0
+      this.trail[0].set(h.cx + slide, h.cy, r > 0.001 ? 1 : 0)
+      this.reveal = 0
+      this.energy = 0
       this.target.set(0, 0)
       this.pos.set(smooth(this.pos.x, 0, dt, 5), smooth(this.pos.y, 0, dt, 5))
       u0.uTime.value = this.t
@@ -307,6 +311,8 @@ export class AvatarGL {
       u0.uAmp.value = 0.28
       if (T > 2.9) {
         this.introDone = true
+        this.reveal = 0
+        this.stroke = null
         this.nextStroke = now + 1500
         this.lastPointer = now - 1800
         this.trail.forEach((p) => p.set(h.cx, h.cy, 0))
