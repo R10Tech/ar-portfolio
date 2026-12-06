@@ -4,7 +4,7 @@ import { font } from './theme'
 
 const NAVY = '#07122b'
 const NAME = 'ANDREI ROMAN'
-const LOGOS = ['/assets/logo-altus.webp', '/assets/logo-kinetiq.webp', '/assets/logo-shad.webp']
+const LOGOS = ['/assets/logo-kinetiq.webp', '/assets/logo-shad.webp', '/assets/logo-altus.webp']
 
 const css = `
 .sp{position:fixed;inset:0;z-index:30;background:${NAVY};color:#fff;font-family:${font};display:flex;align-items:center;justify-content:center;clip-path:inset(0 0 0 0)}
