@@ -14,7 +14,7 @@ const small = { fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase
 
 // editorial type layer (supplemental HTML over the WebGL scene)
 const css = `
-.hv{height:100vh;height:100dvh;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.hv{height:100vh;height:100svh;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .hv h1{left:clamp(20px,4vw,64px);bottom:14vh;font-size:clamp(64px,13vw,230px)}
 .hv .blurb{right:clamp(20px,4vw,64px);top:38vh}
 .hv .rise{opacity:0;transform:translateY(46px)}

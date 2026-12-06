@@ -237,7 +237,14 @@ export class AvatarGL {
     this.lastSet = now
   }
 
+  private sized = [0, 0]
+
   resize(cssW: number, cssH: number) {
+    // phones: the URL bar sliding in/out while scrolling changes the height by a few dozen px; resizing then clears the
+    // canvas (white flash), so ignore small height-only changes
+    const [pw, ph] = this.sized
+    if (this.opts.mobile && pw === cssW && ph > 0 && Math.abs(cssH - ph) / ph < 0.2) return
+    this.sized = [cssW, cssH]
     const cap = this.opts.mobile ? 1.5 : 2
     const dpr = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(2.6e6 / Math.max(1, cssW * cssH)))
     this.renderer.setPixelRatio(dpr)
@@ -268,6 +275,12 @@ export class AvatarGL {
     this.wireCam.left = -a / 2
     this.wireCam.right = a / 2
     this.wireCam.updateProjectionMatrix()
+    // setSize wipes the drawing buffer: repaint in the same task so no blank frame is ever presented
+    if (this.introDone || this.running) {
+      if (this.fluid.dye) this.portrait.uniforms.uFluid.value = this.fluid.dye
+      if (this.fluid.velocity) this.portrait.uniforms.uVel.value = this.fluid.velocity
+      this.draw()
+    }
   }
 
   start() {
@@ -281,16 +294,20 @@ export class AvatarGL {
       const dt = Math.min(0.05, (now - this.last) / 1000)
       this.last = now
       this.step(dt, now)
-      if (this.wireOn) {
-        this.renderer.setRenderTarget(this.wireRT)
-        this.renderer.setClearColor(0x000000, 0)
-        this.renderer.clear()
-        this.renderer.render(this.wireScene, this.wireCam)
-        this.renderer.setRenderTarget(null)
-      }
-      this.renderer.render(this.scene, this.camera)
+      this.draw()
     }
     this.raf = requestAnimationFrame(tick)
+  }
+
+  private draw() {
+    if (this.wireOn) {
+      this.renderer.setRenderTarget(this.wireRT)
+      this.renderer.setClearColor(0x000000, 0)
+      this.renderer.clear()
+      this.renderer.render(this.wireScene, this.wireCam)
+      this.renderer.setRenderTarget(null)
+    }
+    this.renderer.render(this.scene, this.camera)
   }
 
   stop() {
