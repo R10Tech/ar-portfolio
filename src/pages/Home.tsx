@@ -19,6 +19,8 @@ const css = `
 .hv.go .rise{animation:rise 1000ms cubic-bezier(.2,.75,.2,1) both;animation-delay:var(--d,2.1s)}
 @keyframes rise{from{opacity:0;transform:translateY(46px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.hv .rise{opacity:1;transform:none;animation:none !important}}
+.hv .swp{display:none}
+@media (hover:none){.hv .cur{display:none}.hv .swp{display:inline}}
 .hv .hint{display:none;color:#f4f1ec !important}
 @media (hover:none){.hv .hint{display:block}}
 @media (max-aspect-ratio:9/10){.hv .blurb{display:none}}
@@ -55,7 +57,7 @@ function Overlay() {
         <span style={{ color: BLUE, opacity: 1 }}>.</span>
       </h1>
       <div className="blurb rise" style={{ ['--d' as string]: '2.4s', position: 'absolute', maxWidth: 240, fontSize: 14, lineHeight: 1.35 }}>
-        I build things people use. Move your cursor, there’s a helmet in here.
+        I build things people use. <span className="cur">Move your cursor</span><span className="swp">Swipe</span>, there’s a helmet in here.
         <div style={{ ...small, color: RED, marginTop: 14 }}>No. 16</div>
       </div>
       <div className="foot rise" style={{ ['--d' as string]: '2.6s', position: 'absolute', bottom: 24, left: 28, right: 28, display: 'flex', justifyContent: 'space-between', gap: 12, ...small }}>
@@ -193,7 +195,7 @@ export function Home() {
       />
       <Overlay />
       <div ref={hintRef} className="hint" style={{ position: 'absolute', left: 0, right: 0, bottom: 64, textAlign: 'center', pointerEvents: 'none', color: INK, fontFamily: font, ...small, transition: 'opacity 500ms' }}>
-        Drag to reveal ↔
+        Swipe to reveal ↔
       </div>
     </div>
     </>

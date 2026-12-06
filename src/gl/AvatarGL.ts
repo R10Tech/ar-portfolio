@@ -308,15 +308,15 @@ export class AvatarGL {
       u0.uAmp.value = 0.28
       if (T > 2.9) {
         this.introDone = true
-        this.nextStroke = now + 2200
-        this.lastPointer = now - 2500
+        this.nextStroke = now + 1500
+        this.lastPointer = now - 1800
         this.trail.forEach((p) => p.set(h.cx, h.cy, 0))
         this.prev.copy(this.pos)
       }
       return
     }
     // idle: paint-brush sweeps across the helmet, then a breather, then back the other way
-    this.idle = now - this.lastPointer > 2500
+    this.idle = now - this.lastPointer > 1800
     let k = 5.5
     if (this.idle) {
       const h = this.helmetUV
@@ -329,7 +329,7 @@ export class AvatarGL {
         this.amp = 0
         this.stroke = {
           t0: now,
-          dur: 1100 + Math.random() * 500,
+          dur: 800 + Math.random() * 350,
           x0: h.cx - dir * reach,
           y0: h.cy + rnd() * 0.16,
           x1: h.cx + dir * reach,
@@ -347,12 +347,12 @@ export class AvatarGL {
         k = 11
         if (u >= 1) {
           this.stroke = null
-          this.nextStroke = now + 1400 + Math.random() * 1800
+          this.nextStroke = now + 900 + Math.random() * 1200
         }
       }
     } else {
       this.stroke = null
-      this.nextStroke = now + 1200
+      this.nextStroke = now + 900
     }
     this.pos.set(smooth(this.pos.x, this.target.x, dt, k), smooth(this.pos.y, this.target.y, dt, k))
     const u = this.portrait.uniforms
