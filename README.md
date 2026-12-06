@@ -1,28 +1,36 @@
-# React + Vite
+# Andrei Roman — Portfolio
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Personal portfolio for Andrei Roman: founder of Altus, Kinetiq Science and Shad, and systems integration engineer.
 
-Currently, two official plugins are available:
+The home page is a WebGL scene. A depth-parallax portrait sits over a soft topographic backdrop. A faint wireframe helmet marks where a race helmet lives, and moving the cursor reveals it. Work, About and Contact are separate pages with their own routes.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Stack
 
-## Portfolio — Andrei Roman
+- React 19 and TypeScript, built with Vite
+- three.js for the home scene (loaded as a separate chunk after the first paint)
+- A small History API router, with no routing library
+- Deployed on Vercel (`vercel.json` rewrites all routes to `index.html`)
 
-Professional portfolio built with React + Vite.
+## Structure
 
-### Run locally
-
-```bash
-npm install
-npm run dev
+```
+src/
+  pages/        Home (WebGL scene), Work, About, Contact
+  gl/           three.js scene and shaders for the home page
+  data.ts       Projects, experience, skills and links
+  router.tsx    Link, navigate and usePath
+  Header.tsx    Fixed header with the page tabs
+public/assets/  Portrait, depth map, helmet cutout and mesh, project images
 ```
 
-Open http://localhost:5173
+## Scripts
 
-### Build
+| Command           | What it does                          |
+| ----------------- | ------------------------------------- |
+| `npm run dev`     | Start the Vite dev server             |
+| `npm run build`   | Type-check and build to `dist/`       |
+| `npm run preview` | Serve the production build            |
 
-```bash
-npm run build
-npm run preview
-```
+## Content
+
+All copy lives in `src/data.ts`. Project icons and photos are in `public/assets/`.
