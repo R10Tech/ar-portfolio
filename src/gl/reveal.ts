@@ -54,7 +54,7 @@ export interface RevealConfig {
 }
 
 export const revealConfig: RevealConfig = {
-  brushWidth: 55,
+  brushWidth: 110, // 2x the reference 55
   deformation: 0,
   trailPersistence: 0.97,
   idleSweepSpeed: 1.0,
