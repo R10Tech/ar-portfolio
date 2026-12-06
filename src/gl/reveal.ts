@@ -55,7 +55,7 @@ export interface RevealConfig {
 
 export const revealConfig: RevealConfig = {
   brushWidth: 55,
-  deformation: 0.65,
+  deformation: 0,
   trailPersistence: 0.97,
   idleSweepSpeed: 1.0,
   idleDelay: 2000,
@@ -70,16 +70,16 @@ export const revealConfig: RevealConfig = {
   },
   sim: {
     resolution: 0.1,
-    dyeResolution: 0.3,
+    dyeResolution: 0.5,
     pressureIterations: 4,
     pressureRetention: 0.8,
     velocityRetention: 0.96,
-    vorticity: 14,
-    force: 0.05,
-    idleForce: 2.2,
-    dyeAmount: 1.0,
-    velocityMask: 0.0025,
-    threshold: 0.38,
+    vorticity: 2,
+    force: 0.008,
+    idleForce: 1.5,
+    dyeAmount: 2.0,
+    velocityMask: 0,
+    threshold: 0.5,
     noiseScale: 2.2,
     backgroundInfluence: 0.12,
   },
@@ -364,7 +364,7 @@ export class FluidSim {
     if (dye !== 0) {
       m.uniforms.uTarget.value = this.dyeRT.read.texture
       ;(m.uniforms.uValue.value as Vector3).set(dye, 0, 0)
-      m.uniforms.uCap.value = 1.6
+      m.uniforms.uCap.value = 3
       this.pass(m, this.dyeRT.write)
       this.dyeRT.swap()
     }
@@ -418,7 +418,7 @@ export class FluidSim {
     M.advect.uniforms.uVel.value = this.vel.read.texture
     M.advect.uniforms.uSrc.value = this.dyeRT.read.texture
     M.advect.uniforms.uDiss.value = Math.pow(persistence, f60)
-    M.advect.uniforms.uMax.value = 1.6
+    M.advect.uniforms.uMax.value = 3
     this.pass(M.advect, this.dyeRT.write)
     this.dyeRT.swap()
 
@@ -561,20 +561,20 @@ export class WipeDirector {
       bend: rnd(-0.22, 0.22),
       hOff: rnd(R.horizontalOffset[0], R.horizontalOffset[1]) * a,
       r0: (this.cfg.brushWidth * rel(p ? p.r0 / (this.cfg.brushWidth / cssH) : undefined, w)) / cssH,
-      rVar: rnd(0.12, 0.45),
+      rVar: rnd(0.04, 0.14),
       rFreq: rnd(0.7, 2.3),
       rPhase: rnd(0, Math.PI * 2),
       force: rel(p?.force, rnd(0.7, 1.5)),
-      turb: rel(p?.turb, rnd(0, 0.7)),
+      turb: rel(p?.turb, rnd(0, 0.15)),
       tFreq: rnd(1.5, 5),
       tPhase: rnd(0, Math.PI * 2),
-      frag: Math.random() < 0.35 ? rnd(0.5, 1) : 0,
+      frag: 0,
       fFreq: rnd(2.5, 7),
       fPhase: rnd(0, Math.PI * 2),
-      th: rel(p?.th, rnd(0.3, 0.46)),
+      th: rel(p?.th, rnd(0.45, 0.55)),
       noisePhase: rnd(0, 60),
-      persist: rel(p?.persist, this.cfg.trailPersistence + rnd(-0.015, 0.012)),
-      vort: rel(p?.vort, this.cfg.sim.vorticity * rnd(0.5, 2.2)),
+      persist: rel(p?.persist, this.cfg.trailPersistence + rnd(-0.01, 0.008)),
+      vort: rel(p?.vort, this.cfg.sim.vorticity * rnd(0.6, 1.5)),
     }
     this.wipe = wipe
     this.fresh = true
