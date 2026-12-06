@@ -25,6 +25,7 @@ import {
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { PORTRAIT_FS, PORTRAIT_VS } from './shaders'
+import { FluidSim, WipeDirector, mergeReveal, type RevealConfig, type RevealOptions } from './reveal'
 
 export interface AvatarOptions {
   canvas: HTMLCanvasElement
@@ -32,9 +33,10 @@ export interface AvatarOptions {
   imgAspect: number // portrait width / height
   reduceMotion: boolean
   mobile: boolean
+  reveal?: RevealOptions // fluid reveal + autonomous wipe configuration (see reveal.ts)
 }
 
-const TRAIL = 20
+const TRAIL = 20 // intro blob only
 // helmet photo placement, in screen-height units (matches the head in portrait.webp)
 const HELMET_H = 0.74
 const HELMET_ASPECT = 843 / 1087
@@ -78,12 +80,9 @@ export class AvatarGL {
 
   private target = new Vector2(0, 0)
   private pos = new Vector2(0, 0)
-  private prev = new Vector2(0, 0)
-  private energy = 0
-  private lastPointer = -1e9
-  private trailClock = 0
   private trail: Vector3[] = Array.from({ length: TRAIL }, () => new Vector3(0.5, 0.5, 0))
   private size = new Vector2(1, 1)
+  private cssH = 1
 
   // wireframe helmet (triangulated mesh) drawn to its own target, composited by the portrait shader
   private wireScene = new Scene()
@@ -92,22 +91,29 @@ export class AvatarGL {
   private wireRT = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 })
   private wireOn = false
   private wireBase = new Vector3(1, 1, 1) // mesh size before fitting
-  private reveal = 1 // 0..1 reveal strength (touch: fades after the finger lifts)
   private touching = false
-  // idle "brush strokes": scripted sweeps across the helmet while nobody is using the cursor
   private helmetUV = { cx: 0.5, cy: 0.5, hw: 0.2, hh: 0.3, a: 1 }
-  private stroke: { kind: 'sweep' | 'bloom'; t0: number; dur: number; x0: number; y0: number; x1: number; y1: number; cx: number; cy: number; size: number } | null = null
-  private nextStroke = 0
-  private idle = false
+
+  // fluid reveal: real cursor and the autonomous virtual cursor both only inject force/dye into the same simulation
+  private cfg: RevealConfig
+  private fluid: FluidSim
+  private director: WipeDirector
+  private ptr = new Vector2()
+  private ptrPrev = new Vector2()
+  private hasPtr = false
+  private ptrDirty = false
+  private lastSet = 0
   private lastMoveAt = -1e9
-  private shape = new Vector4(0, 1, 0, 1) // seed, stretch, rotation, size
-  private amp = 0.25 // lobe amplitude (0 = perfectly round, used by idle strokes)
+  private vPrev = new Vector2()
+  private vActive = false
+  private cur: { th: number; np: number; persist: number; vort: number }
   private introT = 0
   private introDone = false
   private zoom = 1
 
   private constructor(private opts: AvatarOptions, tex: Texture<any>[], wire: Object3D | null) {
-    if (opts.mobile) this.reveal = 0
+    this.cfg = mergeReveal(opts.reveal)
+    this.cur = { th: this.cfg.sim.threshold, np: 0, persist: this.cfg.trailPersistence, vort: this.cfg.sim.vorticity }
     this.textures = tex
     this.renderer = new WebGLRenderer({
       canvas: opts.canvas,
@@ -115,6 +121,9 @@ export class AvatarGL {
       alpha: false,
       powerPreference: 'high-performance',
     })
+
+    this.fluid = new FluidSim(this.renderer, this.cfg)
+    this.director = new WipeDirector(this.cfg)
 
     this.portrait = new RawShaderMaterial({
       glslVersion: GLSL3,
@@ -142,6 +151,15 @@ export class AvatarGL {
         uAmp: { value: 0.25 },
         uDpr: { value: 1 },
         uTrail: { value: this.trail },
+        uFluid: { value: null },
+        uVel: { value: null },
+        uNoise: { value: this.fluid.noise },
+        uThresh: { value: this.cfg.sim.threshold },
+        uDeform: { value: this.cfg.deformation },
+        uVelGain: { value: this.cfg.sim.velocityMask },
+        uNoiseScale: { value: this.cfg.sim.noiseScale },
+        uBgInf: { value: this.cfg.sim.backgroundInfluence },
+        uNoisePhase: { value: new Vector2() },
       },
     })
     if (wire) {
@@ -205,20 +223,18 @@ export class AvatarGL {
     this.touching = on
   }
 
-  // every new gesture rolls a new blob: lobes, stretch, rotation and size are random
-  private newGesture() {
-    const r = Math.random
-    this.shape.set(r() * 6.28, 1 + r() * 0.45, r() * 3.14, 0.8 + r() * 0.55)
-    this.amp = 0.16 + r() * 0.24
-  }
-
+  // the cursor only records where it is; step() turns the movement into force + dye in the fluid
   setPointer(x: number, y: number) {
     this.target.set(x, y)
     if (!this.introDone) return
+    const ux = x * 0.5 + 0.5
+    const uy = y * 0.5 + 0.5
     const now = performance.now()
-    if (now - this.lastMoveAt > 450) this.newGesture()
-    this.lastMoveAt = now
-    this.lastPointer = now
+    if (!this.hasPtr || now - this.lastSet > 120) this.ptrPrev.set(ux, uy) // new gesture: no segment from the old position
+    this.ptr.set(ux, uy)
+    this.hasPtr = true
+    this.ptrDirty = true
+    this.lastSet = now
   }
 
   resize(cssW: number, cssH: number) {
@@ -227,6 +243,8 @@ export class AvatarGL {
     this.renderer.setPixelRatio(dpr)
     this.renderer.setSize(cssW, cssH, false)
     this.renderer.getDrawingBufferSize(this.size)
+    this.cssH = cssH
+    this.fluid.resize(cssW, cssH)
     ;(this.portrait.uniforms.uRes.value as Vector2).copy(this.size)
     this.wireRT.setSize(this.size.x, this.size.y)
     const a = cssW / Math.max(1, cssH)
@@ -257,7 +275,6 @@ export class AvatarGL {
     if (this.opts.reduceMotion && !this.introDone) this.introDone = true
     this.running = true
     this.last = performance.now()
-    if (!this.nextStroke) this.nextStroke = this.last + 1500
     const tick = (now: number) => {
       if (!this.running) return
       this.raf = requestAnimationFrame(tick)
@@ -300,8 +317,6 @@ export class AvatarGL {
       // the melt-away is a wipe: the blob shrinks while sliding off toward one side
       const slide = T > 1.75 ? io(Math.min(1, (T - 1.75) / 1.1)) * h.hw * 0.9 : 0
       this.trail[0].set(h.cx + slide, h.cy, r > 0.001 ? 1 : 0)
-      this.reveal = 0
-      this.energy = 0
       this.target.set(0, 0)
       this.pos.set(smooth(this.pos.x, 0, dt, 5), smooth(this.pos.y, 0, dt, 5))
       u0.uTime.value = this.t
@@ -311,109 +326,87 @@ export class AvatarGL {
       u0.uAmp.value = 0.28
       if (T > 2.9) {
         this.introDone = true
-        this.reveal = 0
-        this.stroke = null
-        this.nextStroke = now + 1500
-        this.lastPointer = now - 1800
         this.trail.forEach((p) => p.set(h.cx, h.cy, 0))
-        this.prev.copy(this.pos)
+        this.director.hold(now + 1500)
       }
       return
     }
-    // idle: random brush moves over the helmet: clean sweeps at any angle / size, and lobed blooms that swell and pop
-    this.idle = now - this.lastPointer > 1800
-    let k = 5.5
-    if (this.idle) {
-      const h = this.helmetUV
-      const r = Math.random
-      if (!this.stroke && now > this.nextStroke) {
-        // small, varied brush moves anywhere on the helmet: short dabs/strokes at random angles (incl. near-vertical),
-        // occasional full passes, and lobed blooms. Position covers the whole helmet height, direction is random.
-        const size = 0.6 + r() * 0.25
-        const roll = r()
-        if (roll < 0.07) {
-          const px = h.cx + (r() * 2 - 1) * h.hw * 0.6
-          const py = h.cy + (r() * 2 - 1) * h.hh * 0.8
-          this.shape.set(r() * 6.28, 1 + r() * 0.3, r() * 3.14, 1)
-          this.amp = 0.2 + r() * 0.2
-          this.stroke = { kind: 'bloom', t0: now, dur: 800 + r() * 700, x0: px, y0: py, x1: px, y1: py, cx: px, cy: py, size: size * 1.1 }
-          this.pos.set(px * 2 - 1, py * 2 - 1)
-        } else {
-          const full = roll > 0.8
-          const ang = full ? (r() * 2 - 1) * 0.5 : r() * Math.PI * 2 // full passes stay near-horizontal
-          const dx = Math.cos(ang)
-          const dy = Math.sin(ang)
-          const half = full ? h.hw + 0.14 : h.hw * (0.55 + r() * 0.5)
-          const px = h.cx + (full ? 0 : (r() * 2 - 1) * h.hw * 0.7)
-          const py = h.cy + (r() * 2 - 1) * h.hh * 0.85
-          const lx = dx * half
-          const ly = (dy * half) / h.a
-          const bend = (r() * 2 - 1) * 0.07
-          this.shape.set(0, 1, 0, size)
-          this.amp = 0
-          this.stroke = {
-            kind: 'sweep',
-            t0: now,
-            dur: full ? 1000 + r() * 300 : 800 + r() * 500,
-            x0: px - lx,
-            y0: py - ly,
-            x1: px + lx,
-            y1: py + ly,
-            cx: px - dy * bend,
-            cy: py + (dx * bend) / h.a,
-            size,
-          }
-          this.pos.set(this.stroke.x0 * 2 - 1, this.stroke.y0 * 2 - 1)
-        }
-        this.target.copy(this.pos)
-        this.prev.copy(this.pos)
-        this.trail.forEach((q) => q.set(this.pos.x * 0.5 + 0.5, this.pos.y * 0.5 + 0.5, 0))
-        this.reveal = 0
-      }
-      const st = this.stroke
-      if (st) {
-        const u = Math.min(1, (now - st.t0) / st.dur)
-        if (st.kind === 'bloom') {
-          const env = Math.pow(Math.sin(Math.PI * u), 0.75)
-          this.shape.w = st.size * env
-          this.target.set(st.x0 * 2 - 1, st.y0 * 2 - 1)
-        } else {
-          const e = u * u * (3 - 2 * u)
-          const x = (1 - e) * (1 - e) * st.x0 + 2 * (1 - e) * e * st.cx + e * e * st.x1
-          const y = (1 - e) * (1 - e) * st.y0 + 2 * (1 - e) * e * st.cy + e * e * st.y1
-          this.target.set(x * 2 - 1, y * 2 - 1)
-          k = 16
-        }
-        if (u >= 1) {
-          this.stroke = null
-          this.nextStroke = now + 150 + Math.random() * 1100
-        }
-      }
-    } else {
-      this.stroke = null
-      this.nextStroke = now + 700
-    }
-    this.pos.set(smooth(this.pos.x, this.target.x, dt, k), smooth(this.pos.y, this.target.y, dt, k))
+    // parallax follows the cursor
+    this.pos.set(smooth(this.pos.x, this.target.x, dt, 5.5), smooth(this.pos.y, this.target.y, dt, 5.5))
     const u = this.portrait.uniforms
     u.uTime.value = this.t
     ;(u.uMouse.value as Vector2).copy(this.pos)
 
-    // reveal: blob radius swells with cursor speed; trail is a short history of cursor positions
-    const speed = this.pos.distanceTo(this.prev) / Math.max(dt, 1e-3)
-    this.prev.copy(this.pos)
-    const brushDown = this.opts.mobile ? this.touching || (this.idle && !!this.stroke) : !this.idle || !!this.stroke
-    this.reveal = smooth(this.reveal, brushDown ? 1 : 0, dt, brushDown ? 14 : this.opts.mobile ? 1.6 : 6)
-    this.energy = smooth(this.energy, Math.min(speed * 0.25, 1), dt, 3)
-    u.uRadius.value = 0.2 + 0.1 * this.energy
-    ;(u.uShape.value as Vector4).copy(this.shape)
-    u.uAmp.value = this.amp
-    this.trailClock += dt
-    if (this.trailClock > 0.025) {
-      this.trailClock = 0
-      const head = this.trail.pop()!
-      head.set(this.pos.x * 0.5 + 0.5, this.pos.y * 0.5 + 0.5, 1)
-      this.trail.unshift(head)
-      this.trail.forEach((p, i) => (p.z = Math.pow(1 - i / TRAIL, 0.8) * this.reveal))
+    const sim = this.cfg.sim
+    const a = this.helmetUV.a
+    const dtc = Math.max(dt, 1 / 120)
+
+    // 1) real cursor: interpolated segment from last processed position, injected as force + dye
+    if (this.ptrDirty) {
+      this.ptrDirty = false
+      const dist = Math.hypot((this.ptr.x - this.ptrPrev.x) * a, this.ptr.y - this.ptrPrev.y)
+      if (dist > 0.0012) {
+        this.lastMoveAt = now
+        this.director.abort() // autonomous forces stop at once; the fluid is left as it is
+        if (!this.opts.mobile || this.touching) {
+          this.inject(this.ptrPrev.x, this.ptrPrev.y, this.ptr.x, this.ptr.y, dtc, this.cfg.brushWidth / this.cssH, sim.force, 1, 0, 0)
+        }
+        this.ptrPrev.copy(this.ptr)
+      }
+    }
+
+    // 2) autonomous virtual cursor after idleDelay of no real movement
+    const idleOn = !this.opts.reduceMotion && !this.touching && now - this.lastMoveAt > this.cfg.idleDelay
+    const vc = this.director.update(now, idleOn, this.helmetUV, this.cssH)
+    let tgt = { th: sim.threshold, np: this.cur.np, persist: this.cfg.trailPersistence, vort: sim.vorticity }
+    if (vc) {
+      if (!vc.first && this.vActive) this.inject(this.vPrev.x, this.vPrev.y, vc.x, vc.y, dtc, vc.radius, sim.force * sim.idleForce * vc.force, vc.dye, vc.turb, vc.tPhase)
+      this.vPrev.set(vc.x, vc.y)
+      this.vActive = true
+      tgt = { th: vc.th, np: vc.noisePhase, persist: vc.persist, vort: vc.vort }
+    } else {
+      this.vActive = false
+    }
+    // per-wipe parameters glide, never snap
+    const k = 1 - Math.exp(-dt * 1.1)
+    this.cur.th += (tgt.th - this.cur.th) * k
+    this.cur.np += (tgt.np - this.cur.np) * k
+    this.cur.persist += (tgt.persist - this.cur.persist) * k
+    this.cur.vort += (tgt.vort - this.cur.vort) * k
+
+    // 3) solve + feed the mask
+    this.fluid.step(dt, this.cur.persist, this.cur.vort)
+    u.uFluid.value = this.fluid.dye
+    u.uVel.value = this.fluid.velocity
+    u.uThresh.value = this.cur.th
+    ;(u.uNoisePhase.value as Vector2).set(this.cur.np * 0.37, this.cur.np * 0.21)
+  }
+
+  // interpolated brush segment (uv coords): a chain of gaussian splats so there are never disconnected stamps
+  private inject(ax: number, ay: number, bx: number, by: number, dt: number, radius: number, force: number, dye: number, turb: number, tPhase: number) {
+    const a = this.helmetUV.a
+    const lenH = Math.hypot((bx - ax) * a, by - ay)
+    if (lenH < 1e-5) return
+    const [sw, sh] = this.fluid.simSize
+    const n = Math.min(40, Math.max(1, Math.ceil(lenH / (radius * 0.4))))
+    const spacing = lenH / n
+    const wDye = Math.min(1, spacing / (radius * 1.77)) * this.cfg.sim.dyeAmount * dye
+    const nOver = Math.max(1, (radius * 1.77) / spacing)
+    // cursor velocity in sim texels per second, with an optional smooth sideways wobble (turbulence)
+    let vx = ((bx - ax) / dt) * sw
+    let vy = ((by - ay) / dt) * sh
+    if (turb > 0) {
+      const w = Math.sin(tPhase) * turb
+      const px = -vy
+      const py = vx
+      vx += px * w
+      vy += py * w
+    }
+    const fx = (vx * force) / nOver
+    const fy = (vy * force) / nOver
+    for (let i = 0; i < n; i++) {
+      const t = (i + 1) / n
+      this.fluid.splat(ax + (bx - ax) * t, ay + (by - ay) * t, fx, fy, wDye, radius)
     }
   }
 
@@ -421,6 +414,7 @@ export class AvatarGL {
     this.stop()
     this.textures.forEach((t) => t.dispose())
     this.wireRT.dispose()
+    this.fluid.dispose()
     this.portrait.dispose()
     this.renderer.dispose()
   }

@@ -11,7 +11,9 @@ void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }
 // Full-screen pass: red/white topographic backdrop + depth-parallax cutout portrait.
 export const PORTRAIT_FS = /* glsl */ `
 precision highp float;
-uniform sampler2D uColor, uDepth, uHelmet, uWire;
+uniform sampler2D uColor, uDepth, uHelmet, uWire, uFluid, uVel, uNoise;
+uniform float uThresh, uDeform, uVelGain, uNoiseScale, uBgInf;
+uniform vec2 uNoisePhase;
 uniform vec2 uRes, uMouse;
 uniform vec4 uShape;
 uniform float uAmp, uDpr;
@@ -56,10 +58,25 @@ float revealMask(vec2 s, float aspect) {
   return smoothstep(0.0, 0.012, f);
 }
 
+// fluid reveal mask: dye + velocity magnitude of the simulation, broken up by drifting procedural noise,
+// thresholded with a one-pixel antialiased edge. The edge shape is entirely the fluid's.
+float fluidMask(vec2 s, float aspect) {
+  float f = texture(uFluid, s).x + length(texture(uVel, s).xy) * uVelGain;
+  vec2 q = vec2(s.x * aspect, s.y) * uNoiseScale;
+  vec2 drift = vec2(uTime * 0.045, -uTime * 0.03) + uNoisePhase;
+  vec2 warp = texture(uNoise, q * 0.5 - drift.yx).rg - 0.5;
+  float n = texture(uNoise, q + drift + warp * 0.9).r * 0.65 + texture(uNoise, q * 2.7 - drift).g * 0.35;
+  float v = f * (1.0 + (n - 0.5) * 2.0 * uDeform);
+  float w = max(fwidth(v) * 0.75, 0.003);
+  return smoothstep(uThresh - w, uThresh + w, v);
+}
+
 void main() {
   vec2 s = gl_FragCoord.xy / uRes;
   float a = uRes.x / uRes.y;
   vec3 bg = topo(s, a);
+  float fm = fluidMask(s, a);
+  bg = mix(bg, bg * vec3(0.9, 0.93, 1.0), uBgInf * fm);
 
   // portrait is bottom-anchored; zoom < 1 on narrow screens so the whole head fits
   vec2 uv0 = vec2(0.5 + (s.x - 0.5) * a / (uImgAspect * uZoom), s.y / uZoom);
@@ -82,7 +99,7 @@ void main() {
   vec4 h = texture(uHelmet, hu);
   h.a *= step(0.0, hu.x) * step(hu.x, 1.0) * step(0.0, hu.y) * step(hu.y, 1.0);
   vec3 hc = h.rgb;
-  float m = revealMask(s, a) * uHelmetOn;
+  float m = max(revealMask(s, a), fm) * uHelmetOn;
   // soft contact shadow of the helmet on the sweater/background just outside its silhouette
   col = mix(col, hc, h.a * m);
 
