@@ -63,6 +63,8 @@ void main(){o=vec4(topo(gl_FragCoord.xy/r,r.x/r.y),1.);}`
       window.removeEventListener('resize', fit)
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     }
-  }, [config, glsl, paper])
+    // keyed by value, not identity: inline objects/arrays must not tear down the GL context on every parent render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(config), glsl, paper.join(',')])
   return <canvas ref={ref} aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', ...style }} />
 }
