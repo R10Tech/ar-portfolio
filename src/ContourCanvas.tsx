@@ -3,7 +3,7 @@ import { contourGLSL, type ContourConfig } from './gl/background'
 
 // Crisp animated contour lines on their own small WebGL canvas (resolution independent, high-DPI aware).
 // Sits behind content; ignores pointer events; stops when unmounted or when motion is reduced.
-export function ContourCanvas({ config, paper, style }: { config: ContourConfig; paper: [number, number, number]; style?: React.CSSProperties }) {
+export function ContourCanvas({ config, glsl, paper, style }: { config?: ContourConfig; glsl?: string; paper: [number, number, number]; style?: React.CSSProperties }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const c = ref.current!
@@ -17,7 +17,7 @@ precision highp float;uniform vec2 r;uniform float uTime;uniform float uDpr;out 
 const vec3 PAPER=vec3(${P});
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-${contourGLSL(config)}
+${glsl ?? contourGLSL(config)}
 void main(){o=vec4(topo(gl_FragCoord.xy/r,r.x/r.y),1.);}`
     const sh = (t: number, s: string) => {
       const o = gl.createShader(t)!
@@ -63,6 +63,6 @@ void main(){o=vec4(topo(gl_FragCoord.xy/r,r.x/r.y),1.);}`
       window.removeEventListener('resize', fit)
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     }
-  }, [config, paper])
+  }, [config, glsl, paper])
   return <canvas ref={ref} aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', ...style }} />
 }

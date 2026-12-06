@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ContourCanvas } from '../ContourCanvas'
-import { CONTOUR_DEFAULTS } from '../gl/background'
+import { terrainGLSL } from '../gl/background'
 import { projects } from '../data'
 
 const logos: Record<string, string> = {
@@ -10,19 +10,8 @@ const logos: Record<string, string> = {
 }
 const order = ['Shad', 'Altus', 'Kinetiq Science']
 const BLUE = '#6fa8ff'
-// dense, crisp survey-map contours: every level thin, every fourth one brighter
-const LEVELS = Array.from({ length: 40 }, (_, i) => -2.4 + i * 0.12)
-const TOPO = {
-  ...CONTOUR_DEFAULTS,
-  speed: 0.5,
-  scale: 0.5,
-  deformation: 1.9,
-  opacity: 0.26,
-  lineWidth: 0.9,
-  lineColor: [244, 241, 236] as [number, number, number],
-  levels: LEVELS,
-  levelColors: LEVELS.map((_, i) => (i % 4 === 0 ? [244, 241, 236] : [150, 150, 146])) as [number, number, number][],
-}
+// real survey-map contours (constant height interval, index lines every 5th)
+const TOPO = terrainGLSL({ interval: 0.2, lineWidth: 0.8, opacity: 0.17, indexOpacity: 0.4 })
 const PAPER_DARK: [number, number, number] = [16, 16, 16]
 const INKW = '#f4f1ec'
 
@@ -65,7 +54,7 @@ export function Work() {
   return (
     <main className="wk">
       <style>{css}</style>
-      <ContourCanvas config={TOPO} paper={PAPER_DARK} style={{ position: 'fixed' }} />
+      <ContourCanvas glsl={TOPO} paper={PAPER_DARK} style={{ position: 'fixed' }} />
       <div className="in">
         <div className="k">Work</div>
         <h1>

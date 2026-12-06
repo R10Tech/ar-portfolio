@@ -55,3 +55,39 @@ ${lines}
 }
 `
 }
+
+// Survey-map terrain: contours of a height field (steep ridge band + rugged plateaus), constant height interval,
+// every 5th contour is an index line. Lines bunch where the terrain is steep, like a real topographic map.
+export function terrainGLSL(opts: { interval?: number; lineWidth?: number; line?: [number, number, number]; opacity?: number; indexOpacity?: number } = {}): string {
+  const I = opts.interval ?? 0.2
+  const lw = opts.lineWidth ?? 0.8
+  const col = (opts.line ?? [244, 241, 236]).map((v) => f(v / 255)).join(',')
+  return /* glsl */ `
+float tfield(vec2 p) {
+  float t = uTime * 0.003;
+  vec2 q = p * 1.15;
+  q += (vec2(vnoise(q * 0.7 + vec2(t, 1.3)), vnoise(q * 0.7 + vec2(7.7, -t))) - 0.5) * 1.1;
+  float d = q.x * 0.95 - 0.12 + 0.24 * sin(q.y * 2.0 + 1.0) + 0.09 * sin(q.y * 4.6 + 0.4);
+  float ridge = tanh(d / 0.2) * 3.4;
+  float n = 0.0, a = 0.5;
+  vec2 r = q * 2.6 + 4.0;
+  for (int i = 0; i < 6; i++) { n += a * vnoise(r); r = r * 2.03 + vec2(11.3, 5.7); a *= 0.5; }
+  float hills = (n - 0.5) * 5.2;
+  float calm = 1.0 - 0.55 * exp(-d * d / 0.08); // quieter terrain inside the steep band
+  return ridge + hills * calm;
+}
+vec3 topo(vec2 s, float aspect) {
+  float hgt = tfield((s - 0.5) * vec2(aspect, 1.0)) / ${f(I)};
+  float w = max(fwidth(hgt), 1e-4);
+  float px = ${f(lw)} * uDpr * 0.5;
+  float fine = 1.0 - smoothstep(px, px + 1.0, abs(fract(hgt - 0.5) - 0.5) / w);
+  float g = hgt / 5.0;
+  float wi = max(fwidth(g), 1e-4);
+  float idx = 1.0 - smoothstep(px * 1.6, px * 1.6 + 1.0, abs(fract(g - 0.5) - 0.5) / wi);
+  // fade lines when they get denser than the pixel grid (avoids moire in the steepest part)
+  float dense = 1.0 - smoothstep(0.35, 0.7, w);
+  float k = max(fine * ${f(opts.opacity ?? 0.3)} * dense, idx * ${f(opts.indexOpacity ?? 0.75)});
+  return mix(PAPER, vec3(${col}), k);
+}
+`
+}
