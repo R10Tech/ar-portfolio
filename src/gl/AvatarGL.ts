@@ -329,9 +329,9 @@ export class AvatarGL {
       if (!this.stroke && now > this.nextStroke) {
         // small, varied brush moves anywhere on the helmet: short dabs/strokes at random angles (incl. near-vertical),
         // occasional full passes, and lobed blooms. Position covers the whole helmet height, direction is random.
-        const size = 0.5 + r() * 0.4
+        const size = 0.6 + r() * 0.25
         const roll = r()
-        if (roll < 0.28) {
+        if (roll < 0.07) {
           const px = h.cx + (r() * 2 - 1) * h.hw * 0.6
           const py = h.cy + (r() * 2 - 1) * h.hh * 0.8
           this.shape.set(r() * 6.28, 1 + r() * 0.3, r() * 3.14, 1)
@@ -339,11 +339,11 @@ export class AvatarGL {
           this.stroke = { kind: 'bloom', t0: now, dur: 800 + r() * 700, x0: px, y0: py, x1: px, y1: py, cx: px, cy: py, size: size * 1.1 }
           this.pos.set(px * 2 - 1, py * 2 - 1)
         } else {
-          const full = roll > 0.88
+          const full = roll > 0.8
           const ang = full ? (r() * 2 - 1) * 0.5 : r() * Math.PI * 2 // full passes stay near-horizontal
           const dx = Math.cos(ang)
           const dy = Math.sin(ang)
-          const half = full ? h.hw + 0.14 : h.hw * (0.18 + r() * 0.42)
+          const half = full ? h.hw + 0.14 : h.hw * (0.55 + r() * 0.5)
           const px = h.cx + (full ? 0 : (r() * 2 - 1) * h.hw * 0.7)
           const py = h.cy + (r() * 2 - 1) * h.hh * 0.85
           const lx = dx * half
@@ -354,7 +354,7 @@ export class AvatarGL {
           this.stroke = {
             kind: 'sweep',
             t0: now,
-            dur: full ? 1000 + r() * 300 : 450 + r() * 650,
+            dur: full ? 1000 + r() * 300 : 800 + r() * 500,
             x0: px - lx,
             y0: py - ly,
             x1: px + lx,
