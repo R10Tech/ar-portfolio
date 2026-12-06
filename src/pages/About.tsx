@@ -30,14 +30,7 @@ export function About() {
       </div>
 
       <figure style={{ margin: '64px 0 0', display: 'flex', alignItems: 'flex-end', gap: 'clamp(20px,6vw,64px)', flexWrap: 'wrap' }}>
-        <div style={{ position: 'relative', width: 'clamp(280px,50vw,520px)', height: 'clamp(214px,38vw,390px)', flex: 'none' }}>
-          <MeshBed style={{ position: 'absolute', left: 0, right: 0, bottom: 0, width: '100%' }} />
-          <img
-            src="/assets/luka-lounge.webp"
-            alt="Luka, the husky"
-            style={{ position: 'absolute', left: '17%', bottom: '31%', height: '78%', width: 'auto', display: 'block' }}
-          />
-        </div>
+        <MeshBed />
         <figcaption style={{ ...label, paddingBottom: 18 }}>Luka, head of quality control</figcaption>
       </figure>
 

@@ -2,13 +2,13 @@ export const projects = [
   {
     when: 'Apr 2024 – Present',
     name: 'Altus',
-    hook: 'A fitness app nearly 3,000 people use.',
+    hook: 'A fitness app 3,000+ people use.',
     role: 'Founder · iOS & Android app',
-    text: 'Founded and shipped a consumer fitness app in Flutter with Supabase, reaching nearly 3,000 organic users. Integrated HealthKit for Apple Watch biometrics and OpenFoodFacts for nutrition logging.',
+    text: 'Founded and shipped a consumer fitness app in Flutter with Supabase, reaching 3,000+ organic users. Integrated HealthKit for Apple Watch biometrics and OpenFoodFacts for nutrition logging.',
     href: 'https://altus.fit',
     host: 'altus.fit',
     icon: '/assets/altus-icon.png',
-    stats: [['~3k', 'Organic users'], ['2', 'Platforms'], ['100%', 'Free core features']],
+    stats: [['3,000+', 'Organic users'], ['2', 'Platforms'], ['100%', 'Free core features']],
     stack: ['Flutter', 'Supabase', 'HealthKit', 'OpenFoodFacts'],
   },
   {
