@@ -98,6 +98,7 @@ export class AvatarGL {
   private helmetUV = { cx: 0.5, cy: 0.5, hw: 0.2, hh: 0.3, a: 1 }
   private stroke: { kind: 'sweep' | 'bloom'; t0: number; dur: number; x0: number; y0: number; x1: number; y1: number; cx: number; cy: number; size: number } | null = null
   private nextStroke = 0
+  private dirSign = 1
   private idle = false
   private lastMoveAt = -1e9
   private shape = new Vector4(0, 1, 0, 1) // seed, stretch, rotation, size
@@ -327,30 +328,35 @@ export class AvatarGL {
       const h = this.helmetUV
       const r = Math.random
       if (!this.stroke && now > this.nextStroke) {
-        // random spot anywhere on the helmet (uv); sizes vary a lot
-        const px = h.cx + (r() * 2 - 1) * h.hw * 0.85
-        const py = h.cy + (r() * 2 - 1) * h.hh * 0.8
-        const size = 0.5 + r() * 0.9
-        if (r() < 0.4) {
-          this.shape.set(r() * 6.28, 1 + r() * 0.5, r() * 3.14, 1)
-          this.amp = 0.2 + r() * 0.25
-          this.stroke = { kind: 'bloom', t0: now, dur: 900 + r() * 900, x0: px, y0: py, x1: px, y1: py, cx: px, cy: py, size: size * 1.05 }
+        // guardrails: every stroke is a clean pass from one side of the helmet to the other (alternating direction),
+        // at a gentle angle, with a steady size and pace. The brush is snapped to the start point off-helmet,
+        // so it never travels in from wherever the last stroke ended.
+        const size = 0.75 + r() * 0.25
+        if (r() < 0.2) {
+          // occasional bloom, always on the helmet shell above the face, with a modest size
+          const px = h.cx + (r() * 2 - 1) * h.hw * 0.4
+          const py = h.cy + h.hh * (0.1 + r() * 0.35)
+          this.shape.set(r() * 6.28, 1 + r() * 0.3, r() * 3.14, 1)
+          this.amp = 0.2 + r() * 0.15
+          this.stroke = { kind: 'bloom', t0: now, dur: 1100 + r() * 400, x0: px, y0: py, x1: px, y1: py, cx: px, cy: py, size: size * 0.9 }
           this.pos.set(px * 2 - 1, py * 2 - 1)
-          this.prev.copy(this.pos)
         } else {
-          const ang = r() * Math.PI * 2
-          const dx = Math.cos(ang)
-          const dy = Math.sin(ang)
-          const L = h.hw + 0.16 + r() * 0.1 // uv half-length, runs clear off the helmet
+          this.dirSign = -this.dirSign
+          const tilt = (r() * 2 - 1) * 0.5 // radians off horizontal (about +/-28 deg)
+          const dx = Math.cos(tilt) * this.dirSign
+          const dy = Math.sin(tilt)
+          const L = h.hw + 0.14 // start and end just outside the helmet
+          const px = h.cx
+          const py = h.cy + h.hh * (0.05 + r() * 0.5) // sweep the shell, keep clear of the chin line
           const lx = dx * L
           const ly = (dy * L) / h.a
-          const bend = (r() * 2 - 1) * 0.16
+          const bend = (r() * 2 - 1) * 0.05
           this.shape.set(0, 1, 0, size * 0.8)
           this.amp = 0
           this.stroke = {
             kind: 'sweep',
             t0: now,
-            dur: 650 + r() * 700,
+            dur: 1000 + r() * 300,
             x0: px - lx,
             y0: py - ly,
             x1: px + lx,
@@ -359,7 +365,12 @@ export class AvatarGL {
             cy: py + (dx * bend) / h.a,
             size: size * 0.8,
           }
+          this.pos.set(this.stroke.x0 * 2 - 1, this.stroke.y0 * 2 - 1)
         }
+        this.target.copy(this.pos)
+        this.prev.copy(this.pos)
+        this.trail.forEach((q) => q.set(this.pos.x * 0.5 + 0.5, this.pos.y * 0.5 + 0.5, 0))
+        this.reveal = 0
       }
       const st = this.stroke
       if (st) {
@@ -373,11 +384,11 @@ export class AvatarGL {
           const x = (1 - e) * (1 - e) * st.x0 + 2 * (1 - e) * e * st.cx + e * e * st.x1
           const y = (1 - e) * (1 - e) * st.y0 + 2 * (1 - e) * e * st.cy + e * e * st.y1
           this.target.set(x * 2 - 1, y * 2 - 1)
-          k = 11
+          k = 16
         }
         if (u >= 1) {
           this.stroke = null
-          this.nextStroke = now + 500 + Math.random() * 1500
+          this.nextStroke = now + 900 + Math.random() * 900
         }
       }
     } else {
