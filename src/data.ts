@@ -37,44 +37,77 @@ export const projects = [
   },
 ]
 
+export const summary =
+  'Customer-facing systems integration engineer with nearly 3 years supporting enterprise utility software in production environments. Experienced in Linux troubleshooting, Python/SQL automation, cloud migration validation, network-connected systems and cross-functional technical support. Independently builds real-time AI and mobile software.'
+
 export const jobs = [
   {
     when: 'Jul 2023 – Apr 2026',
     where: 'Oracle — Austin, TX',
     role: 'Systems Integration Engineer',
     points: [
-      'Deployed and maintained NMS software interfacing with SCADA and IoT systems across electrical grid infrastructure; clients included First Energy, Dominion and Southern Company.',
-      'Patched and validated embedded configuration layers (XML/INC) within Linux-based NMS environments supporting live utility monitoring and control.',
-      'Authored Python scripts and Oracle SQL pipelines to automate data validation and configuration patching across multi-client deployments.',
+      'Diagnosed customer-reported failures in production utility NMS/SCADA software, tracing faults through Linux logs, application configuration and deployment dependencies.',
+      'Developed Python automation to resolve SCADA timestamp inconsistencies in Oracle SQL data, validating changes against copied records before production updates.',
+      'Supported phase-one migration of three island environments to an Oracle Cloud Linux server, checking shared configurations, dependencies, startup and logs.',
+      'Collaborated with customer and engineering teams on incident triage, configuration changes, technical documentation and post-patch verification.',
     ],
   },
   {
     when: 'Jan 2022 – May 2023',
-    where: 'Texas A&M University',
+    where: 'Texas A&M University — College Station, TX',
     role: 'IT Technician',
-    points: ['Deployed and maintained system images across 300+ networked devices.', 'Provided Tier 1 hardware and network support for 50+ faculty members.'],
+    points: [
+      'Resolved faculty and staff ServiceNow incidents across Windows and Linux endpoints, diagnosing software, connectivity and device configuration problems.',
+      'Supported repeatable Windows device provisioning through network imaging, PowerShell-driven scripts and Chocolatey software installation.',
+    ],
   },
   {
     when: 'Jul – Aug 2019',
     where: 'AbbVie — Waco, TX',
     role: 'Engineering Intern I',
     points: [
-      'Validated PLC-controlled HVAC systems against design specifications for regulatory compliance.',
-      'Identified faulty freezer units and coordinated replacements, saving $10,000 in product waste.',
+      'Verified voltage and current on PLC-controlled industrial equipment using digital multimeters, documenting electrical validation findings.',
+      'Supported industrial freezer commissioning and decommissioning through equipment checks and technical documentation.',
     ],
   },
 ]
 
-export const services = [
-  ['Systems integration', 'Deploy and maintain NMS software on Linux, interfacing with SCADA and IoT across utility grid infrastructure.'],
-  ['Embedded development', 'Python firmware on embedded hardware: I2C sensor acquisition, real-time data and signal validation in the lab.'],
-  ['Product design', 'SolidWorks CAD for mechanical design, from concept models through fabrication-ready drawings.'],
-  ['Electrical validation', 'PLC system verification, oscilloscope debugging and compliance testing against design specifications.'],
+export const projectDetails = [
+  {
+    name: 'Altus',
+    sub: 'Fitness & nutrition platform',
+    when: 'Apr 2024 – Present',
+    stack: ['Flutter', 'Supabase', 'PostgreSQL', 'Docker'],
+    points: [
+      'Built and released a cross-platform application serving 3,000+ users, owning integrations, application updates and user-facing reliability.',
+      'Integrated external HealthKit and nutrition APIs with Supabase/PostgreSQL, handling authenticated data flows across mobile and backend services.',
+      'Validated database schema changes, authentication and row-level access controls locally with Docker and Supabase CLI before production updates.',
+    ],
+  },
+  {
+    name: 'Kinetiq Science',
+    sub: 'Real-time AI platform',
+    when: 'Apr 2026 – Present',
+    stack: ['Python', 'FastAPI', 'Supabase', 'iOS'],
+    points: [
+      'Engineered a real-time iOS-to-FastAPI computer vision pipeline with Claude Code, sending on-device RTMPose skeletal data through Cloudflare Tunnel.',
+      'Investigated streaming data throughput and backend processing while developing baseline deviation analysis to flag potential pitching injury risks.',
+    ],
+  },
 ]
 
 export const skills: [string, string[]][] = [
-  ['Languages', ['Python', 'MATLAB', 'C++', 'JavaScript', 'Flutter', 'PostgreSQL']],
-  ['Technical', ['SolidWorks (CSWA)', 'LabVIEW', 'NI Multisim', 'I2C / UART / Ethernet', 'Oscilloscope', 'Spectrum analyzer', 'Function generator']],
+  ['Languages', ['Python', 'SQL', 'JavaScript / TypeScript', 'Dart', 'Swift', 'C++']],
+  ['Systems & APIs', ['Linux', 'SSH', 'FastAPI', 'REST APIs', 'PostgreSQL', 'Oracle SQL', 'Supabase']],
+  ['Networking & automation', ['TCP/IP fundamentals', 'Cloudflare Tunnel', 'Streaming data', 'Python', 'PowerShell']],
+  ['AI-assisted development', ['Claude Code', 'Cursor']],
+  ['Cloud & tools', ['Docker', 'Git', 'Oracle Cloud', 'AWS EC2 / S3', 'Windows', 'ServiceNow', 'Chocolatey']],
+  ['Also', ['Flutter', 'React', 'Next.js', 'RTMPose', 'PyTorch']],
+]
+
+export const education = [
+  { school: 'Texas A&M University', where: 'College Station, TX', what: 'B.S. Electronic Systems Engineering Technology · Minor in Cybersecurity', when: 'Aug 2020 – May 2023' },
+  { school: 'McLennan Community College', where: 'Waco, TX', what: 'A.S. Electrical Engineering', when: 'Aug 2018 – May 2020' },
 ]
 
 export const links = {
