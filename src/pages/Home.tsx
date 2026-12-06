@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AvatarGL } from '../gl/AvatarGL'
+import { introGate } from '../intro'
 import { Link } from '../router'
 
 const BASE = '/assets'
@@ -138,6 +139,8 @@ export function Home() {
       hero.addEventListener('pointerup', onUp)
       hero.addEventListener('pointercancel', onUp)
       document.addEventListener('visibilitychange', onVis)
+      await introGate() // opening splash plays first; the hero intro starts as it wipes away
+      if (cancelled) return
       gl.start()
       requestAnimationFrame(() => setReady(true))
     })()
