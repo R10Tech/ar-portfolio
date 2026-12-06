@@ -20,6 +20,11 @@ export function About() {
         </figure>
       </div>
 
+      <figure style={{ margin: '56px 0 0', display: 'flex', alignItems: 'flex-end', gap: 24 }}>
+        <img src="/assets/luka-lounge.webp" alt="Luka, the husky" style={{ height: 'clamp(160px,26vw,240px)', width: 'auto', display: 'block' }} />
+        <figcaption style={{ ...label, paddingBottom: 12 }}>Luka, head of quality control</figcaption>
+      </figure>
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 28, margin: '60px 0' }}>
         {services.map(([t, d], i) => (
           <div key={t} style={{ ...rule, paddingTop: 16 }}>

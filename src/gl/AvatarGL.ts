@@ -18,7 +18,6 @@ import {
   TextureLoader,
   Vector2,
   Vector3,
-  Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
   WireframeGeometry,
@@ -39,7 +38,6 @@ const TRAIL = 20
 const HELMET_H = 0.74
 const HELMET_ASPECT = 843 / 1087
 const HEAD_FROM_BOTTOM = 0.63 // helmet centre, as a fraction of image height from its bottom
-const LUKA_ASPECT = 786 / 900
 
 // split every triangle into 4 (midpoints) for a finer mesh
 function subdivide(src: BufferGeometry): BufferGeometry {
@@ -118,9 +116,6 @@ export class AvatarGL {
         uHelmet: { value: tex[2] },
         uWire: { value: this.wireRT.texture },
         uWireOn: { value: wire ? 1 : 0 },
-        uLuka: { value: tex[3] },
-        uLukaD: { value: tex[4] },
-        uLukaRect: { value: new Vector4(0.4, -0.3, 0.3, 0.34) },
         uHelmetOn: { value: 1 },
         uHelmetSize: { value: new Vector2(HELMET_H * HELMET_ASPECT, HELMET_H) },
         uHelmetY: { value: HEAD_FROM_BOTTOM - 0.5 },
@@ -160,7 +155,7 @@ export class AvatarGL {
       t.needsUpdate = true
       return t
     }
-    const tex: Texture<any>[] = await Promise.all([load('portrait.webp', true), load('depth.webp', false), load('helmet.webp', true), load('luka-lounge.webp', true), load('luka-depth.webp', false)])
+    const tex: Texture<any>[] = await Promise.all([load('portrait.webp', true), load('depth.webp', false), load('helmet.webp', true)])
     const wire = await new GLTFLoader()
       .loadAsync(`${opts.base}/helmet-mesh.glb`)
       .then((g) => {
@@ -217,10 +212,6 @@ export class AvatarGL {
     const hh = HELMET_H * zoom
     ;(u.uHelmetSize.value as Vector2).set(hh * HELMET_ASPECT, hh)
     u.uHelmetY.value = hy
-    // Luka: bottom-right, smaller on phones
-    const lh = Math.min(0.34, a * 0.5)
-    const lw = lh * LUKA_ASPECT
-    ;(u.uLukaRect.value as Vector4).set(a / 2 - lw / 2 - 0.015, -0.5 + lh / 2 - 0.012, lw, lh)
     if (this.wireOn) {
       const kx = (hh * HELMET_ASPECT) / this.wireBase.x
       const ky = hh / this.wireBase.y

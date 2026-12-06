@@ -9,8 +9,7 @@ void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }
 // Full-screen pass: red/white topographic backdrop + depth-parallax cutout portrait.
 export const PORTRAIT_FS = /* glsl */ `
 precision highp float;
-uniform sampler2D uColor, uDepth, uHelmet, uWire, uLuka, uLukaD;
-uniform vec4 uLukaRect;
+uniform sampler2D uColor, uDepth, uHelmet, uWire;
 uniform vec2 uRes, uMouse;
 uniform float uTime, uImgAspect, uZoom, uParallax, uRadius, uHelmetOn, uHelmetY, uWireOn;
 uniform vec2 uHelmetSize;
@@ -76,16 +75,6 @@ void main() {
   float alpha = p.a * inside * fade * step(uv0.y, 1.0);
 
   vec3 col = mix(bg, p.rgb, alpha);
-
-  // Luka: depth-parallax cutout, bottom-right (height units, centre + size)
-  vec2 qq = (s - 0.5) * vec2(a, 1.0);
-  vec2 lu0 = (qq - uLukaRect.xy) / uLukaRect.zw + 0.5;
-  float ld1 = texture(uLukaD, lu0).r;
-  float ld2 = texture(uLukaD, lu0 - par * 1.6 * ld1).r;
-  vec2 lu = lu0 - par * 1.6 * mix(ld1, ld2, 0.65);
-  vec4 lk = texture(uLuka, lu);
-  float lin = step(0.0, lu.x) * step(lu.x, 1.0) * step(0.0, lu.y) * step(lu.y, 1.0);
-  col = mix(col, lk.rgb, lk.a * lin);
 
   // helmet photo, placed over the head (screen-height units), nudged by the cursor for a little depth
   vec2 q = (s - 0.5) * vec2(a, 1.0);
