@@ -20,8 +20,8 @@ const css = `
 .hv .rise{opacity:0;transform:translateY(46px)}
 .hv.go .rise{animation:rise 1000ms cubic-bezier(.2,.75,.2,1) both;animation-delay:var(--d,2.1s)}
 @media (hover:none){.hv.lock{touch-action:none;overscroll-behavior:none}}
-.hv .lk{display:none;position:absolute;right:18px;bottom:18px;align-items:center;gap:14px;border:0;background:none;color:#fff;font:inherit;font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}
-.hv .lk b{width:56px;height:56px;border-radius:14px;background:${BLUE};display:grid;place-items:center;transition:transform 250ms cubic-bezier(.2,.7,.2,1)}
+.hv .lk{display:none;position:absolute;right:18px;bottom:18px;align-items:center;gap:14px;border:0;background:none;color:#fff;font-family:${font};font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}
+.hv .lk b{width:52px;height:52px;border-radius:14px;background:${BLUE};display:grid;place-items:center;transition:transform 250ms cubic-bezier(.2,.7,.2,1)}
 .hv .lk:active b{transform:scale(.92)}
 @media (hover:none){.hv .lk{display:flex}}
 @keyframes rise{from{opacity:0;transform:translateY(46px)}to{opacity:1;transform:none}}
@@ -29,7 +29,7 @@ const css = `
 .hv .swp{display:none}
 @media (hover:none){.hv .cur{display:none}.hv .swp{display:inline}}
 .hv .hint{display:none;color:#fff !important}
-.hv .hint span{display:inline-block;background:${BLUE};padding:11px 18px;border-radius:12px}
+.hv .hint span{display:inline-block;background:${BLUE};padding:9px 14px;border-radius:10px;font-size:11px}
 .hv .go2{background:${BLUE};color:#fff !important;padding:12px 18px;border-radius:12px;font-weight:600;transition:transform 300ms cubic-bezier(.2,.7,.2,1),background 200ms}
 .hv .go2:hover{transform:translateY(-2px);background:#2a5ef0}
 @media (hover:none){.hv .hint{display:block}}
@@ -37,8 +37,7 @@ const css = `
 @media (max-aspect-ratio:2/3){
   .hv h1{top:78px;bottom:auto;font-size:clamp(52px,19vw,150px)}
   .hv .blurb{display:none}
-  .hv .foot span{display:none}
-  .hv .go2{white-space:nowrap}
+  .hv .foot{display:none !important}
   .hv .foot{justify-content:flex-start !important;gap:22px !important;color:#f4f1ec}
   .hv .hint{bottom:96px !important;color:#f4f1ec !important}
 }
