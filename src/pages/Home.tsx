@@ -22,7 +22,10 @@ const css = `
 @media (prefers-reduced-motion:reduce){.hv .rise{opacity:1;transform:none;animation:none !important}}
 .hv .swp{display:none}
 @media (hover:none){.hv .cur{display:none}.hv .swp{display:inline}}
-.hv .hint{display:none;color:#f4f1ec !important}
+.hv .hint{display:none;color:#fff !important}
+.hv .hint span{display:inline-block;background:${BLUE};padding:11px 18px;border-radius:12px}
+.hv .go2{background:${BLUE};color:#fff !important;padding:12px 18px;border-radius:12px;font-weight:600;transition:transform 300ms cubic-bezier(.2,.7,.2,1),background 200ms}
+.hv .go2:hover{transform:translateY(-2px);background:#2a5ef0}
 @media (hover:none){.hv .hint{display:block}}
 @media (max-aspect-ratio:9/10){.hv .blurb{display:none}}
 @media (max-aspect-ratio:2/3){
@@ -63,7 +66,7 @@ function Overlay() {
       </div>
       <div className="foot rise" style={{ ['--d' as string]: '2.6s', position: 'absolute', bottom: 24, left: 28, right: 28, display: 'flex', justifyContent: 'space-between', gap: 12, ...small }}>
         <span>Founder · Systems engineer</span>
-        <Link to="/work" style={{ color: 'inherit', textDecoration: 'none', pointerEvents: 'auto' }}>See the work →</Link>
+        <Link to="/work" className="go2" style={{ textDecoration: 'none', pointerEvents: 'auto' }}>See the work →</Link>
       </div>
     </div>
   )
@@ -198,7 +201,7 @@ export function Home() {
       />
       <Overlay />
       <div ref={hintRef} className="hint" style={{ position: 'absolute', left: 0, right: 0, bottom: 64, textAlign: 'center', pointerEvents: 'none', color: INK, fontFamily: font, ...small, transition: 'opacity 500ms' }}>
-        Swipe to reveal ↔
+        <span>Swipe to reveal ↔</span>
       </div>
     </div>
     </>

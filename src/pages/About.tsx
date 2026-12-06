@@ -1,6 +1,7 @@
 import { jobs, services, skills } from '../data'
 import { label, rule } from '../theme'
 import { More } from '../More'
+import { Footer } from '../Footer'
 import { Page } from './Page'
 
 export function About() {
@@ -76,6 +77,9 @@ export function About() {
             ))}
           </div>
         </More>
+      </div>
+      <div style={{ marginTop: 'clamp(70px,10vw,120px)' }}>
+        <Footer />
       </div>
     </Page>
   )

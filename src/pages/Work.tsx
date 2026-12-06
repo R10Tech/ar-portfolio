@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ContourCanvas } from '../ContourCanvas'
 import { terrainGLSL } from '../gl/background'
+import { Footer } from '../Footer'
 import { projects } from '../data'
 
 const logos: Record<string, string> = {
@@ -119,6 +120,9 @@ export function Work() {
               An electric go-kart, designed and welded by hand. Full SolidWorks CAD, MIG-welded chassis verified at 600+ lb, and a Raspberry Pi streaming sensor data over I2C to an operator LCD.
             </p>
           </div>
+        </div>
+        <div style={{ marginTop: 'clamp(70px,10vw,120px)' }}>
+          <Footer />
         </div>
       </div>
     </main>
